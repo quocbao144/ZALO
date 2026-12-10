@@ -283,10 +283,12 @@
 
     /* Các thanh sóng âm mượt mà */
     .live-wave-bar {
-      width: 2.5px;
+      width: 3px;
+      min-height: 3px;
+      flex: none;
       border-radius: 9999px;
       background-color: #007AFF;
-      transition: height 0.08s ease-out;
+      transition: height 0.08s ease-out, background-color 0.1s ease;
     }
 
     /* Toast animation */
@@ -517,67 +519,113 @@
       </div>
 
       <!-- =========================================================
-           OVERLAY ĐANG GHI ÂM ZALO iOS (CHUẨN ẢNH MẪU 2)
+           OVERLAY ĐANG GHI ÂM ZALO iOS (HÌNH 2: GIỮ & HÌNH 3: BẤM/RẢNH TAY)
            Nằm trong khung điện thoại để hiển thị chân thực 100%
            ========================================================= -->
-      <div id="voiceRecordingOverlay" class="voice-sheet-overlay absolute inset-0 z-30 flex flex-col justify-end bg-black/45 select-none">
+      <div id="voiceRecordingOverlay" class="voice-sheet-overlay absolute inset-0 z-30 flex flex-col justify-end bg-black/45 select-none touch-none">
         <!-- Sheet trắng bo tròn phía trên -->
         <div class="voice-sheet-card bg-white rounded-t-[20px] pt-6 pb-8 px-5 flex flex-col items-center safe-bottom shadow-[0_-8px_30px_rgba(0,0,0,0.16)]">
 
-          <!-- Thanh sóng âm xanh + Bộ đếm thời gian 00:00 -->
-          <div class="w-full max-w-[300px] bg-[#F0F7FF] rounded-full px-5 py-3 flex items-center justify-between gap-3.5">
-            <div id="liveWaveformContainer" class="flex-1 flex items-center justify-between gap-[3px] h-[26px]">
-              <!-- 28 thanh sóng âm render động bằng JS -->
+          <!-- Thanh sóng âm xanh chạy từ trái sang phải + Bộ đếm thời gian 00:00 -->
+          <div class="w-full max-w-[304px] bg-[#F0F7FF] rounded-full px-5 py-3 flex items-center justify-between gap-3.5">
+            <div id="liveWaveformContainer" class="flex-1 flex items-center justify-start gap-[3px] h-[26px] overflow-hidden">
+              <!-- Các thanh sóng âm thêm dần theo thời gian thực bằng JS -->
             </div>
-            <span id="liveRecordTimer" class="text-[15px] font-medium text-[#333333] tabular-nums tracking-tight flex-none">00:00</span>
+            <span id="liveRecordTimer" class="text-[15.5px] font-normal text-[#333333] tabular-nums tracking-tight flex-none">00:00</span>
           </div>
 
           <!-- Hiển thị văn bản nhận diện tạm thời (nếu chọn "Gửi dạng văn bản") -->
           <div id="liveSpeechPreview" class="hidden mt-2.5 max-w-[300px] text-center text-[13px] text-[#0068FF] bg-blue-50 px-3 py-1.5 rounded-xl line-clamp-2"></div>
 
-          <!-- Dòng hướng dẫn 2 dòng giống Zalo iOS -->
-          <div id="voiceRecordingHint" class="mt-5 text-center text-[14.5px] leading-[1.48] text-[#222222] min-h-[43px]">
-            <div>Thả tay để gửi</div>
-            <div>Vuốt sang phải để bật chế độ rảnh tay</div>
-          </div>
-
-          <!-- Hàng điều khiển: Thùng rác (Trái) • Nút Mic/Gửi xanh (Giữa) • Khóa rảnh tay (Phải) -->
-          <div class="mt-5 w-full max-w-[290px] flex items-center justify-between px-2">
-            <!-- Nút Xóa / Hủy ghi âm -->
-            <button id="voiceCancelBtn" type="button" title="Hủy bản ghi âm"
-              class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] hover:bg-slate-100 active:scale-90 transition-all">
-              <svg class="w-[24px] h-[24px]" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h14a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9zm-2.5 6a.75.75 0 0 1 .75.75v9.75A1.5 1.5 0 0 0 8.75 21h6.5a1.5 1.5 0 0 0 1.5-1.5V9.75a.75.75 0 0 1 1.5 0v9.75a3 3 0 0 1-3 3h-6.5a3 3 0 0 1-3-3V9.75A.75.75 0 0 1 6.5 9z"/>
-                <path d="M7.5 8h9l-.7 11.2a1.5 1.5 0 0 1-1.5 1.4H9.7a1.5 1.5 0 0 1-1.5-1.4L7.5 8z"/>
-              </svg>
-            </button>
-
-            <!-- Nút Mic xanh trung tâm có vòng lan tỏa (chuyển thành nút Gửi khi ở chế độ rảnh tay) -->
-            <div class="relative flex items-center justify-center">
-              <span id="voicePulseRing" class="voice-pulse-ring absolute w-[74px] h-[74px] rounded-full bg-[#0068FF]/25 pointer-events-none"></span>
-              <span class="absolute w-[84px] h-[84px] rounded-full bg-[#0068FF]/10 pointer-events-none"></span>
-              <button id="voiceCenterActionBtn" type="button" title="Gửi bản ghi âm"
-                class="relative w-[70px] h-[70px] rounded-full bg-[#005CE6] active:scale-95 text-white flex items-center justify-center shadow-[0_6px_20px_rgba(0,92,230,0.35)] transition-transform">
-                <!-- Icon Mic khi đang bấm giữ -->
-                <svg id="voiceCenterMicIcon" class="w-[29px] h-[29px]" fill="currentColor" viewBox="0 0 24 24">
-                  <rect x="8.5" y="2.5" width="7" height="11.5" rx="3.5"/>
-                  <path d="M5.5 11a1 1 0 0 1 1 1 5.5 5.5 0 0 0 11 0 1 1 0 1 1 2 0 7.5 7.5 0 0 1-6.5 7.43V21h2.5a1 1 0 1 1 0 2h-7a1 1 0 1 1 0-2H11v-1.57A7.5 7.5 0 0 1 4.5 12a1 1 0 0 1 1-1z"/>
-                </svg>
-                <!-- Icon Máy bay giấy Gửi khi ở chế độ rảnh tay -->
-                <svg id="voiceCenterSendIcon" class="hidden w-[28px] h-[28px] translate-x-[2px]" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
-                </svg>
-              </button>
+          <!-- ========== HÌNH 2: CHẾ ĐỘ BẤM GIỮ ĐỂ GHI ÂM ========== -->
+          <div id="voiceHoldControls" class="w-full flex flex-col items-center">
+            <!-- Dòng hướng dẫn 2 dòng chuẩn Hình 2 -->
+            <div id="voiceHoldHint" class="mt-5 text-center text-[14.5px] leading-[1.48] text-[#222222] min-h-[43px]">
+              <div>Thả tay để gửi</div>
+              <div>Vuốt sang phải để bật chế độ rảnh tay</div>
             </div>
 
-            <!-- Nút Khóa chế độ rảnh tay -->
-            <button id="voiceLockBtn" type="button" title="Bật chế độ rảnh tay"
-              class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] hover:bg-slate-100 active:scale-90 transition-all">
-              <svg class="w-[23px] h-[23px]" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V7zm3 7a1.5 1.5 0 0 1 .75 2.8V18a.75.75 0 0 1-1.5 0v-1.2A1.5 1.5 0 0 1 12 14z"/>
-              </svg>
-            </button>
+            <!-- Hàng 3 biểu tượng: Thùng rác (Trái) • Mic xanh đậm (Giữa) • Ổ khóa (Phải) -->
+            <div class="mt-5 w-full max-w-[290px] flex items-center justify-between px-2">
+              <!-- Thùng rác hủy khi vuốt sang trái -->
+              <div id="voiceHoldTrash" class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] transition-all">
+                <svg class="w-[24px] h-[24px]" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h14a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9z"/>
+                  <path d="M7.2 8.2h9.6l-.75 11.1A1.7 1.7 0 0 1 14.36 21H9.64a1.7 1.7 0 0 1-1.69-1.7L7.2 8.2z"/>
+                </svg>
+              </div>
+
+              <!-- Nút Mic xanh đậm trung tâm có vòng lan tỏa -->
+              <div class="relative flex items-center justify-center">
+                <span class="voice-pulse-ring absolute w-[74px] h-[74px] rounded-full bg-[#0052CC]/25 pointer-events-none"></span>
+                <span class="absolute w-[84px] h-[84px] rounded-full bg-[#0052CC]/10 pointer-events-none"></span>
+                <div class="relative w-[70px] h-[70px] rounded-full bg-[#0052CC] text-white flex items-center justify-center shadow-[0_6px_20px_rgba(0,82,204,0.34)]">
+                  <svg class="w-[29px] h-[29px]" fill="currentColor" viewBox="0 0 24 24">
+                    <rect x="8.5" y="2.5" width="7" height="11.5" rx="3.5"/>
+                    <path d="M5.5 11a1 1 0 0 1 1 1 5.5 5.5 0 0 0 11 0 1 1 0 1 1 2 0 7.5 7.5 0 0 1-6.5 7.43V21h2.5a1 1 0 1 1 0 2h-7a1 1 0 1 1 0-2H11v-1.57A7.5 7.5 0 0 1 4.5 12a1 1 0 0 1 1-1z"/>
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Ổ khóa rảnh tay khi vuốt sang phải -->
+              <div id="voiceHoldLock" class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] transition-all">
+                <svg class="w-[23px] h-[23px]" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V7zm3 7a1.5 1.5 0 0 1 .75 2.8V18a.75.75 0 0 1-1.5 0v-1.2A1.5 1.5 0 0 1 12 14z"/>
+                </svg>
+              </div>
+            </div>
           </div>
+
+          <!-- ========== HÌNH 3: CHẾ ĐỘ BẤM 1 CHẠM / RẢNH TAY (XÓA • GỬI • NGHE LẠI) ========== -->
+          <div id="voiceHandsFreeControls" class="hidden w-full flex flex-col items-center">
+            <div class="mt-10 w-full max-w-[300px] grid grid-cols-3 items-end">
+              <!-- Trái: Xóa -->
+              <button id="voiceHfDeleteBtn" type="button" class="flex flex-col items-center gap-3 group active:scale-90 transition">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] group-hover:bg-slate-100 transition">
+                  <svg class="w-[24px] h-[24px]" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h14a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9z"/>
+                    <path d="M7.2 8.2h9.6l-.75 11.1A1.7 1.7 0 0 1 14.36 21H9.64a1.7 1.7 0 0 1-1.69-1.7L7.2 8.2z"/>
+                  </svg>
+                </div>
+                <span class="text-[14.5px] font-normal text-[#111111]">Xóa</span>
+              </button>
+
+              <!-- Giữa: Nút tròn xanh Gửi -->
+              <button id="voiceHfSendBtn" type="button" class="flex flex-col items-center gap-2.5 active:scale-95 transition">
+                <div class="relative flex items-center justify-center">
+                  <span id="voiceHfPulseRing" class="voice-pulse-ring absolute w-[74px] h-[74px] rounded-full bg-[#0068FF]/20 pointer-events-none"></span>
+                  <div class="relative w-[72px] h-[72px] rounded-full bg-[#0068FF] hover:bg-[#005CE6] text-white flex items-center justify-center shadow-[0_6px_18px_rgba(0,104,255,0.28)]">
+                    <!-- Icon mũi tên gửi chuẩn Hình 3 -->
+                    <svg class="w-[30px] h-[30px] translate-x-[1.5px]" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M5.2 4.3a1.1 1.1 0 0 1 1.56-.5l13.9 7.22a1.1 1.1 0 0 1 0 1.96L6.76 20.2a1.1 1.1 0 0 1-1.56-1.35L7.85 12 5.2 5.15a1.1 1.1 0 0 1 0-.85z"/>
+                    </svg>
+                  </div>
+                </div>
+                <span class="text-[14.5px] font-normal text-[#111111]">Gửi</span>
+              </button>
+
+              <!-- Phải: Nghe lại / Dừng -->
+              <button id="voiceHfPreviewBtn" type="button" class="flex flex-col items-center gap-3 group active:scale-90 transition">
+                <div class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] group-hover:bg-slate-100 transition">
+                  <!-- Icon sóng âm 5 vạch chuẩn Hình 3 -->
+                  <svg id="voiceHfPreviewWaveIcon" class="w-[26px] h-[26px]" fill="currentColor" viewBox="0 0 24 24">
+                    <rect x="3" y="9.5" width="2.3" height="5" rx="1.15"/>
+                    <rect x="7" y="6.5" width="2.3" height="11" rx="1.15"/>
+                    <rect x="11" y="3.5" width="2.3" height="17" rx="1.15"/>
+                    <rect x="15" y="7" width="2.3" height="10" rx="1.15"/>
+                    <rect x="19" y="9.5" width="2.3" height="5" rx="1.15"/>
+                  </svg>
+                  <!-- Icon Dừng khi đang phát nghe lại -->
+                  <svg id="voiceHfPreviewStopIcon" class="hidden w-[22px] h-[22px] text-[#0068FF]" fill="currentColor" viewBox="0 0 24 24">
+                    <rect x="6" y="5" width="4.4" height="14" rx="1.5"/>
+                    <rect x="13.6" y="5" width="4.4" height="14" rx="1.5"/>
+                  </svg>
+                </div>
+                <span id="voiceHfPreviewLabel" class="text-[14.5px] font-normal text-[#111111]">Nghe lại</span>
+              </button>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -1406,12 +1454,20 @@
       const liveWaveformContainer = document.getElementById('liveWaveformContainer');
       const liveRecordTimer = document.getElementById('liveRecordTimer');
       const liveSpeechPreview = document.getElementById('liveSpeechPreview');
-      const voiceRecordingHint = document.getElementById('voiceRecordingHint');
-      const voiceCancelBtn = document.getElementById('voiceCancelBtn');
-      const voiceLockBtn = document.getElementById('voiceLockBtn');
-      const voiceCenterActionBtn = document.getElementById('voiceCenterActionBtn');
-      const voiceCenterMicIcon = document.getElementById('voiceCenterMicIcon');
-      const voiceCenterSendIcon = document.getElementById('voiceCenterSendIcon');
+
+      // Hình 2 (Giữ để ghi âm) & Hình 3 (Bấm / Rảnh tay)
+      const voiceHoldControls = document.getElementById('voiceHoldControls');
+      const voiceHoldHint = document.getElementById('voiceHoldHint');
+      const voiceHoldTrash = document.getElementById('voiceHoldTrash');
+      const voiceHoldLock = document.getElementById('voiceHoldLock');
+      const voiceHandsFreeControls = document.getElementById('voiceHandsFreeControls');
+      const voiceHfDeleteBtn = document.getElementById('voiceHfDeleteBtn');
+      const voiceHfSendBtn = document.getElementById('voiceHfSendBtn');
+      const voiceHfPulseRing = document.getElementById('voiceHfPulseRing');
+      const voiceHfPreviewBtn = document.getElementById('voiceHfPreviewBtn');
+      const voiceHfPreviewWaveIcon = document.getElementById('voiceHfPreviewWaveIcon');
+      const voiceHfPreviewStopIcon = document.getElementById('voiceHfPreviewStopIcon');
+      const voiceHfPreviewLabel = document.getElementById('voiceHfPreviewLabel');
 
       // Tự căn chiều cao mượt khi mở bàn phím thật trên iPhone
       if (window.visualViewport && isMobileReal) {
@@ -1638,42 +1694,45 @@
 
       // ==========================================
       // HỆ THỐNG GHI ÂM CHUẨN ZALO iOS
-      // (Bấm giữ để ghi & thả gửi / Vuốt trái hủy / Vuốt phải rảnh tay / Bấm 1 chạm)
+      // Hình 1: Bấm hoặc bấm giữ để ghi âm
+      // Hình 2 (Bấm giữ): Thả tay để gửi / Vuốt trái hủy / Vuốt phải sang Hình 3
+      // Hình 3 (Bấm 1 chạm hoặc vuốt khóa): Xóa • Gửi • Nghe lại
       // ==========================================
       const LIVE_BAR_COUNT = 28;
+      const HOLD_THRESHOLD_MS = 220;
       let isVoiceDockOpen = false;
       let voiceSendMode = 'audio'; // 'audio' | 'text'
 
       const recorderState = {
-        isRecording: false,
-        isLocked: false,
+        mode: 'idle', // 'idle' | 'pending' | 'hold' | 'handsfree' | 'preview'
         isCancelZone: false,
-        pointerId: null,
+        isLockHover: false,
+        holdTimer: null,
         startX: 0,
         startY: 0,
         startTimeMs: 0,
         durationSec: 0,
         timerInterval: null,
-        waveRaf: null,
+        waveSampleInterval: null,
         mediaStream: null,
         mediaRecorder: null,
         audioChunks: [],
         audioCtx: null,
         analyser: null,
         collectedPeaks: [],
+        liveBars: [], // Các thanh sóng hiển thị dần từ trái sang phải
         speechRec: null,
         speechTranscript: '',
         realMicActive: false,
+        // Dữ liệu bản ghi đã dừng để "Nghe lại" ở Hình 3
+        recordedBlob: null,
+        recordedObjectUrl: null,
+        recordedBase64: null,
+        previewAudio: null,
+        isPreviewPlaying: false,
+        previewRaf: null,
+        previewSimStart: 0,
       };
-
-      // Khởi tạo 28 thanh sóng âm trong sheet đang ghi âm
-      (function initLiveWaveBars() {
-        let barsHtml = '';
-        for (let i = 0; i < LIVE_BAR_COUNT; i++) {
-          barsHtml += `<span class="live-wave-bar" style="height: 5px;"></span>`;
-        }
-        liveWaveformContainer.innerHTML = barsHtml;
-      })();
 
       function setVoiceDockOpen(open) {
         isVoiceDockOpen = open;
@@ -1710,64 +1769,101 @@
         });
       });
 
-      function updateRecordingHintUI() {
-        if (recorderState.isCancelZone) {
-          voiceRecordingHint.innerHTML = `<div class="text-rose-500 font-medium">Thả tay để hủy</div><div class="text-slate-400 text-[13px]">Bản ghi âm sẽ không được gửi</div>`;
-          voiceCancelBtn.classList.add('bg-rose-100', 'text-rose-600', 'scale-110');
-          voiceLockBtn.classList.remove('bg-blue-100', 'text-[#0068FF]', 'scale-110');
-        } else if (recorderState.isLocked) {
-          voiceRecordingHint.innerHTML = voiceSendMode === 'audio'
-            ? `<div>Đang ghi âm chế độ rảnh tay</div><div class="text-[#767A7F] text-[13.5px]">Bấm nút xanh để gửi ngay</div>`
-            : `<div>Đang nhận diện giọng nói...</div><div class="text-[#767A7F] text-[13.5px]">Bấm nút xanh để gửi văn bản</div>`;
-          voiceCancelBtn.classList.remove('bg-rose-100', 'text-rose-600', 'scale-110');
-          voiceLockBtn.classList.add('bg-blue-100', 'text-[#0068FF]');
-          voiceCenterMicIcon.classList.add('hidden');
-          voiceCenterSendIcon.classList.remove('hidden');
-        } else {
-          voiceRecordingHint.innerHTML = `<div>Thả tay để gửi</div><div>Vuốt sang phải để bật chế độ rảnh tay</div>`;
-          voiceCancelBtn.classList.remove('bg-rose-100', 'text-rose-600', 'scale-110');
-          voiceLockBtn.classList.remove('bg-blue-100', 'text-[#0068FF]', 'scale-110');
-          voiceCenterMicIcon.classList.remove('hidden');
-          voiceCenterSendIcon.classList.add('hidden');
+      // Render thanh sóng âm trong pill (tăng dần từ trái sang phải chuẩn Hình 2 & Hình 3)
+      function renderLiveWavePill(progressRatio = null) {
+        const bars = recorderState.liveBars;
+        const activeCount = progressRatio === null ? bars.length : Math.floor(progressRatio * bars.length);
+        liveWaveformContainer.innerHTML = bars.map((val, idx) => {
+          const hPx = Math.max(3, Math.min(22, Math.round(3 + val * 19)));
+          const color = progressRatio === null
+            ? '#007AFF'
+            : (idx < activeCount ? '#0068FF' : '#A8CCF8');
+          return `<span class="live-wave-bar" style="height:${hPx}px;background-color:${color};"></span>`;
+        }).join('');
+      }
+
+      // Cập nhật hiển thị giữa Hình 2 (Giữ) và Hình 3 (Bấm / Rảnh tay)
+      function updateRecordingOverlayUI() {
+        const isHold = recorderState.mode === 'hold';
+        const isHandsFreeOrPreview = recorderState.mode === 'handsfree' || recorderState.mode === 'preview';
+
+        voiceHoldControls.classList.toggle('hidden', !isHold);
+        voiceHandsFreeControls.classList.toggle('hidden', !isHandsFreeOrPreview);
+
+        if (isHold) {
+          if (recorderState.isCancelZone) {
+            voiceHoldHint.innerHTML = `<div class="text-rose-500 font-medium">Thả tay để hủy</div><div class="text-slate-400 text-[13px]">Bản ghi âm sẽ không được gửi</div>`;
+            voiceHoldTrash.classList.add('bg-rose-100', 'text-rose-600', 'scale-110');
+            voiceHoldLock.classList.remove('bg-blue-100', 'text-[#0068FF]', 'scale-110');
+          } else if (recorderState.isLockHover) {
+            voiceHoldHint.innerHTML = `<div class="text-[#0068FF] font-medium">Bật chế độ rảnh tay</div><div class="text-slate-400 text-[13px]">Chuyển sang màn hình Xóa • Gửi • Nghe lại</div>`;
+            voiceHoldTrash.classList.remove('bg-rose-100', 'text-rose-600', 'scale-110');
+            voiceHoldLock.classList.add('bg-blue-100', 'text-[#0068FF]', 'scale-110');
+          } else {
+            voiceHoldHint.innerHTML = `<div>Thả tay để gửi</div><div>Vuốt sang phải để bật chế độ rảnh tay</div>`;
+            voiceHoldTrash.classList.remove('bg-rose-100', 'text-rose-600', 'scale-110');
+            voiceHoldLock.classList.remove('bg-blue-100', 'text-[#0068FF]', 'scale-110');
+          }
+        }
+
+        if (isHandsFreeOrPreview) {
+          // Ẩn vòng pulse khi đã dừng ghi để nghe lại
+          voiceHfPulseRing.classList.toggle('hidden', recorderState.mode === 'preview');
+          // Ẩn nút Nghe lại nếu đang ở chế độ "Gửi dạng văn bản"
+          voiceHfPreviewBtn.classList.toggle('opacity-40', voiceSendMode === 'text');
+          voiceHfPreviewBtn.disabled = voiceSendMode === 'text';
+
+          // Cập nhật trạng thái nút Nghe lại / Dừng
+          voiceHfPreviewWaveIcon.classList.toggle('hidden', recorderState.isPreviewPlaying);
+          voiceHfPreviewStopIcon.classList.toggle('hidden', !recorderState.isPreviewPlaying);
+          voiceHfPreviewLabel.textContent = recorderState.isPreviewPlaying ? 'Dừng' : 'Nghe lại';
         }
       }
 
-      function animateLiveWaveform() {
-        if (!recorderState.isRecording) return;
-        const bars = liveWaveformContainer.querySelectorAll('.live-wave-bar');
-        const t = performance.now() / 160;
+      // Chuyển sang Hình 2 (Bấm giữ)
+      function showHoldSheet() {
+        if (recorderState.mode !== 'pending') return;
+        recorderState.mode = 'hold';
+        updateRecordingOverlayUI();
+        voiceRecordingOverlay.classList.add('open');
+      }
 
+      // Chuyển sang Hình 3 (Bấm 1 chạm hoặc vuốt sang phải vào ổ khóa)
+      function showHandsFreeSheet() {
+        clearTimeout(recorderState.holdTimer);
+        recorderState.holdTimer = null;
+        recorderState.mode = 'handsfree';
+        recorderState.isCancelZone = false;
+        recorderState.isLockHover = false;
+        updateRecordingOverlayUI();
+        voiceRecordingOverlay.classList.add('open');
+      }
+
+      // Lấy mẫu sóng âm định kỳ (~135ms/thanh -> 00:01 hiện ~8 thanh, 00:04 đầy 28 thanh đúng chuẩn Hình 2 & 3)
+      function sampleLiveWaveTick() {
+        if (recorderState.mode !== 'pending' && recorderState.mode !== 'hold' && recorderState.mode !== 'handsfree') {
+          return;
+        }
+        let amp = 0.2;
         if (recorderState.analyser && recorderState.realMicActive) {
           const data = new Uint8Array(recorderState.analyser.frequencyBinCount);
           recorderState.analyser.getByteFrequencyData(data);
-          let avgEnergy = 0;
-          const step = Math.max(1, Math.floor(data.length / LIVE_BAR_COUNT));
-          bars.forEach((bar, idx) => {
-            const val = data[Math.min(data.length - 1, idx * step)] / 255;
-            avgEnergy += val;
-            const envelope = 0.45 + 0.55 * Math.sin(((idx + 1) / (LIVE_BAR_COUNT + 1)) * Math.PI);
-            const h = Math.max(4, Math.min(25, Math.round((4 + val * 22) * envelope)));
-            bar.style.height = `${h}px`;
-          });
-          avgEnergy /= LIVE_BAR_COUNT;
-          if (recorderState.collectedPeaks.length < 180) {
-            recorderState.collectedPeaks.push(Math.max(0.16, Math.min(1, avgEnergy * 1.9 + 0.15)));
-          }
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) sum += data[i];
+          const avg = sum / (data.length * 255);
+          amp = Math.max(0.08, Math.min(1, avg * 2.4 + 0.08));
         } else {
-          // Sóng âm mô phỏng chân thực nếu không có mic / bị chặn quyền mic
-          bars.forEach((bar, idx) => {
-            const wave = Math.abs(Math.sin(t + idx * 0.42) * Math.cos(t * 0.65 - idx * 0.25));
-            const envelope = 0.4 + 0.6 * Math.sin(((idx + 1) / (LIVE_BAR_COUNT + 1)) * Math.PI);
-            const h = Math.max(4, Math.min(24, Math.round((5 + wave * 20) * envelope)));
-            bar.style.height = `${h}px`;
-          });
-          if (recorderState.collectedPeaks.length < 180) {
-            const sample = 0.22 + 0.72 * Math.abs(Math.sin(t * 0.9));
-            recorderState.collectedPeaks.push(Number(sample.toFixed(2)));
-          }
+          // Sóng mô phỏng tự nhiên khi không bật micro thật
+          const t = (performance.now() - recorderState.startTimeMs) / 220;
+          amp = Math.max(0.1, Math.min(0.92, 0.16 + 0.65 * Math.abs(Math.sin(t) * Math.cos(t * 0.57 + 0.4))));
         }
 
-        recorderState.waveRaf = requestAnimationFrame(animateLiveWaveform);
+        recorderState.collectedPeaks.push(Number(amp.toFixed(2)));
+        recorderState.liveBars.push(amp);
+        if (recorderState.liveBars.length > LIVE_BAR_COUNT) {
+          recorderState.liveBars.shift();
+        }
+        renderLiveWavePill(null);
       }
 
       // Chuẩn hóa mảng biên độ thu được thành đúng 28 thanh cho bong bóng tin nhắn
@@ -1784,42 +1880,56 @@
         return out;
       }
 
-      async function startVoiceRecording(e) {
-        if (recorderState.isRecording) return;
+      async function beginRecordingSession(e) {
+        if (recorderState.mode !== 'idle') return;
 
-        // Dừng phát tin nhắn thoại cũ nếu đang phát
+        // Dừng phát tin nhắn thoại ngoài khung chat nếu đang phát
         stopVoicePlayback(true);
+        stopPreviewPlayback();
 
-        recorderState.isRecording = true;
-        recorderState.isLocked = false;
+        recorderState.mode = 'pending';
         recorderState.isCancelZone = false;
-        recorderState.pointerId = e.pointerId;
+        recorderState.isLockHover = false;
         recorderState.startX = e.clientX;
         recorderState.startY = e.clientY;
         recorderState.startTimeMs = performance.now();
         recorderState.durationSec = 0;
         recorderState.audioChunks = [];
         recorderState.collectedPeaks = [];
+        recorderState.liveBars = [0.12, 0.16, 0.24];
         recorderState.speechTranscript = '';
         recorderState.realMicActive = false;
+        recorderState.recordedBlob = null;
+        recorderState.recordedObjectUrl = null;
+        recorderState.recordedBase64 = null;
 
         liveRecordTimer.textContent = '00:00';
         liveSpeechPreview.textContent = '';
         liveSpeechPreview.classList.add('hidden');
-        updateRecordingHintUI();
-        voiceRecordingOverlay.classList.add('open');
+        renderLiveWavePill(null);
+
+        // Nếu giữ tay lâu hơn 220ms -> Hiện Hình 2 (Giữ để ghi âm)
+        // Nếu thả tay sớm trước 220ms -> Chuyển thẳng sang Hình 3 (Xóa • Gửi • Nghe lại)
+        clearTimeout(recorderState.holdTimer);
+        recorderState.holdTimer = setTimeout(() => {
+          if (recorderState.mode === 'pending') {
+            showHoldSheet();
+          }
+        }, HOLD_THRESHOLD_MS);
 
         // Đếm thời gian ghi âm 00:00 -> 00:01 -> ...
         clearInterval(recorderState.timerInterval);
         recorderState.timerInterval = setInterval(() => {
+          if (recorderState.mode === 'preview' || recorderState.mode === 'idle') return;
           recorderState.durationSec = Math.floor((performance.now() - recorderState.startTimeMs) / 1000);
           liveRecordTimer.textContent = formatVoiceTime(recorderState.durationSec);
         }, 200);
 
-        // Chạy sóng âm live
-        animateLiveWaveform();
+        // Thêm thanh sóng âm liên tục từ trái sang phải
+        clearInterval(recorderState.waveSampleInterval);
+        recorderState.waveSampleInterval = setInterval(sampleLiveWaveTick, 135);
 
-        // Thử kích hoạt nhận diện giọng nói tiếng Việt nếu đang chọn "Gửi dạng văn bản"
+        // Thử kích hoạt nhận diện giọng nói tiếng Việt nếu chọn "Gửi dạng văn bản"
         if (voiceSendMode === 'text') {
           const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
           if (SpeechRec) {
@@ -1845,12 +1955,11 @@
           }
         }
 
-        // Thử kết nối micro thật (tự động fallback mượt nếu bị chặn quyền hoặc không có micro)
+        // Kết nối micro thật (tự fallback sang chế độ mô phỏng mượt nếu trình duyệt chưa cấp quyền)
         if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
           try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            // Kiểm tra lỡ người dùng đã thả tay trước khi cấp quyền mic
-            if (!recorderState.isRecording) {
+            if (recorderState.mode === 'idle' || recorderState.mode === 'preview') {
               stream.getTracks().forEach((tr) => tr.stop());
               return;
             }
@@ -1877,20 +1986,19 @@
               recorderState.mediaRecorder = mr;
             }
           } catch (err) {
-            // Không có micro hoặc người dùng từ chối quyền -> giữ chế độ mô phỏng mượt mà
             recorderState.realMicActive = false;
           }
         }
       }
 
       function cleanupRecorderStreams() {
+        clearTimeout(recorderState.holdTimer);
+        recorderState.holdTimer = null;
         clearInterval(recorderState.timerInterval);
         recorderState.timerInterval = null;
+        clearInterval(recorderState.waveSampleInterval);
+        recorderState.waveSampleInterval = null;
 
-        if (recorderState.waveRaf) {
-          cancelAnimationFrame(recorderState.waveRaf);
-          recorderState.waveRaf = null;
-        }
         if (recorderState.speechRec) {
           try { recorderState.speechRec.stop(); } catch (e) {}
           recorderState.speechRec = null;
@@ -1906,19 +2014,161 @@
         }
       }
 
-      function finishVoiceRecording(shouldSend) {
-        if (!recorderState.isRecording) return;
-        recorderState.isRecording = false;
+      // Dừng MediaRecorder và gom dữ liệu audio đã ghi thành Promise
+      function stopRecordingAndCaptureAudio() {
+        return new Promise((resolve) => {
+          const mr = recorderState.mediaRecorder;
+          recorderState.mediaRecorder = null;
+
+          if (recorderState.mode !== 'preview') {
+            const elapsedMs = performance.now() - recorderState.startTimeMs;
+            recorderState.durationSec = Math.max(1, Math.round(elapsedMs / 1000));
+          }
+
+          if (mr && mr.state !== 'inactive') {
+            mr.onstop = () => {
+              const chunks = recorderState.audioChunks.slice();
+              cleanupRecorderStreams();
+              if (chunks.length > 0) {
+                const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+                const objectUrl = URL.createObjectURL(blob);
+                recorderState.recordedBlob = blob;
+                recorderState.recordedObjectUrl = objectUrl;
+
+                if (blob.size < 350 * 1024) {
+                  const reader = new FileReader();
+                  reader.onloadend = () => {
+                    recorderState.recordedBase64 = reader.result;
+                    resolve({ objectUrl, base64: reader.result });
+                  };
+                  reader.onerror = () => resolve({ objectUrl, base64: null });
+                  reader.readAsDataURL(blob);
+                } else {
+                  resolve({ objectUrl, base64: null });
+                }
+              } else {
+                resolve({ objectUrl: recorderState.recordedObjectUrl, base64: recorderState.recordedBase64 });
+              }
+            };
+            try {
+              mr.stop();
+            } catch (e) {
+              cleanupRecorderStreams();
+              resolve({ objectUrl: recorderState.recordedObjectUrl, base64: recorderState.recordedBase64 });
+            }
+          } else {
+            cleanupRecorderStreams();
+            resolve({ objectUrl: recorderState.recordedObjectUrl, base64: recorderState.recordedBase64 });
+          }
+        });
+      }
+
+      // ==========================================
+      // NGHE LẠI BẢN GHI ÂM TRONG HÌNH 3
+      // ==========================================
+      function stopPreviewPlayback() {
+        if (recorderState.previewRaf) {
+          cancelAnimationFrame(recorderState.previewRaf);
+          recorderState.previewRaf = null;
+        }
+        if (recorderState.previewAudio) {
+          try {
+            recorderState.previewAudio.pause();
+            recorderState.previewAudio.currentTime = 0;
+          } catch (e) {}
+          recorderState.previewAudio = null;
+        }
+        recorderState.isPreviewPlaying = false;
+        if (recorderState.mode === 'preview') {
+          liveRecordTimer.textContent = formatVoiceTime(recorderState.durationSec);
+          renderLiveWavePill(null);
+          updateRecordingOverlayUI();
+        }
+      }
+
+      function previewPlaybackLoop() {
+        if (!recorderState.isPreviewPlaying || recorderState.mode !== 'preview') return;
+        let ratio = 0;
+        const totalDur = Math.max(1, recorderState.durationSec);
+
+        if (recorderState.previewAudio && isFinite(recorderState.previewAudio.duration) && recorderState.previewAudio.duration > 0) {
+          ratio = recorderState.previewAudio.currentTime / recorderState.previewAudio.duration;
+          if (recorderState.previewAudio.ended || ratio >= 1) {
+            stopPreviewPlayback();
+            return;
+          }
+        } else {
+          const elapsed = (performance.now() - recorderState.previewSimStart) / 1000;
+          ratio = elapsed / totalDur;
+          if (ratio >= 1) {
+            stopPreviewPlayback();
+            return;
+          }
+        }
+
+        renderLiveWavePill(ratio);
+        liveRecordTimer.textContent = formatVoiceTime(Math.min(totalDur, Math.ceil(ratio * totalDur)));
+        recorderState.previewRaf = requestAnimationFrame(previewPlaybackLoop);
+      }
+
+      async function toggleHandsFreePreview() {
+        if (voiceSendMode === 'text') return;
+
+        // Nếu đang phát nghe lại -> Dừng
+        if (recorderState.mode === 'preview' && recorderState.isPreviewPlaying) {
+          stopPreviewPlayback();
+          return;
+        }
+
+        // Nếu vẫn đang ghi âm -> Dừng ghi âm & chuyển sang chế độ preview
+        if (recorderState.mode === 'handsfree') {
+          await stopRecordingAndCaptureAudio();
+          recorderState.mode = 'preview';
+          if (recorderState.liveBars.length < 8) {
+            recorderState.liveBars = generateVoicePeaks(LIVE_BAR_COUNT, Date.now());
+          }
+        }
+
+        if (recorderState.mode !== 'preview') return;
+
+        // Bắt đầu phát lại
+        recorderState.isPreviewPlaying = true;
+        updateRecordingOverlayUI();
+
+        if (recorderState.recordedObjectUrl) {
+          try {
+            const audio = new Audio(recorderState.recordedObjectUrl);
+            recorderState.previewAudio = audio;
+            audio.addEventListener('ended', () => stopPreviewPlayback());
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                recorderState.previewAudio = null;
+                recorderState.previewSimStart = performance.now();
+              });
+            }
+          } catch (e) {
+            recorderState.previewAudio = null;
+          }
+        }
+        if (!recorderState.previewAudio) {
+          recorderState.previewSimStart = performance.now();
+        }
+
+        recorderState.previewRaf = requestAnimationFrame(previewPlaybackLoop);
+      }
+
+      async function finishVoiceRecording(shouldSend) {
+        if (recorderState.mode === 'idle') return;
+        const wasPreview = recorderState.mode === 'preview';
+
+        stopPreviewPlayback();
         voiceRecordingOverlay.classList.remove('open');
 
-        const elapsedMs = performance.now() - recorderState.startTimeMs;
-        const finalSeconds = Math.max(1, Math.round(elapsedMs / 1000));
-        const peaks = normalizePeaks(recorderState.collectedPeaks, 28);
-        const transcript = recorderState.speechTranscript.trim();
-        const mr = recorderState.mediaRecorder;
-        recorderState.mediaRecorder = null;
-
         if (!shouldSend) {
+          recorderState.mode = 'idle';
+          const mr = recorderState.mediaRecorder;
+          recorderState.mediaRecorder = null;
           if (mr && mr.state !== 'inactive') {
             try { mr.stop(); } catch (e) {}
           }
@@ -1927,18 +2177,21 @@
           return;
         }
 
-        // Chế độ "Gửi dạng văn bản"
+        // Nếu đang ở chế độ "Gửi dạng văn bản"
         if (voiceSendMode === 'text') {
+          const transcript = recorderState.speechTranscript.trim() || 'Alo, nghe rõ không?';
+          recorderState.mode = 'idle';
+          const mr = recorderState.mediaRecorder;
+          recorderState.mediaRecorder = null;
           if (mr && mr.state !== 'inactive') {
             try { mr.stop(); } catch (e) {}
           }
           cleanupRecorderStreams();
-          const finalText = transcript || 'Alo, nghe rõ không?';
           state.items.push({
             id: Date.now(),
             type: 'text',
             sender: state.activeInputSender,
-            text: finalText,
+            text: transcript,
             time: getCurrentHHMM(),
             reaction: '',
           });
@@ -1950,128 +2203,106 @@
           return;
         }
 
-        // Chế độ "Gửi bản ghi âm"
-        const pushVoiceMessage = (audioUrl, base64Data) => {
-          const newId = Date.now();
-          if (audioUrl) voiceAudioCache.set(newId, audioUrl);
-          state.items.push({
-            id: newId,
-            type: 'voice',
-            sender: state.activeInputSender,
-            duration: finalSeconds,
-            time: getCurrentHHMM(),
-            peaks,
-            audioData: base64Data || null,
-            transcript: transcript || '',
-            showTranscript: false,
-            reaction: '',
-          });
-          if (state.activeInputSender === 'me') state.deliveryStatus = 'Đã nhận';
-          saveState();
-          renderMessages();
-          chatScrollArea.scrollTo({ top: chatScrollArea.scrollHeight, behavior: 'smooth' });
-          setVoiceDockOpen(false);
-        };
+        // Thu gom audio thực (nếu chưa thu lúc bấm Nghe lại)
+        const captured = wasPreview
+          ? { objectUrl: recorderState.recordedObjectUrl, base64: recorderState.recordedBase64 }
+          : await stopRecordingAndCaptureAudio();
 
-        if (mr && mr.state !== 'inactive') {
-          mr.onstop = () => {
-            const chunks = recorderState.audioChunks.slice();
-            cleanupRecorderStreams();
-            if (chunks.length > 0) {
-              const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-              const objectUrl = URL.createObjectURL(blob);
-              // Nếu file nhỏ < 350KB thì chuyển DataURL để reload trang vẫn nghe lại được
-              if (blob.size < 350 * 1024) {
-                const reader = new FileReader();
-                reader.onloadend = () => pushVoiceMessage(objectUrl, reader.result);
-                reader.onerror = () => pushVoiceMessage(objectUrl, null);
-                reader.readAsDataURL(blob);
-              } else {
-                pushVoiceMessage(objectUrl, null);
-              }
-            } else {
-              pushVoiceMessage(null, null);
-            }
-          };
-          try {
-            mr.stop();
-          } catch (e) {
-            cleanupRecorderStreams();
-            pushVoiceMessage(null, null);
-          }
-        } else {
-          cleanupRecorderStreams();
-          pushVoiceMessage(null, null);
-        }
+        const finalSeconds = Math.max(1, recorderState.durationSec);
+        const peaks = normalizePeaks(recorderState.collectedPeaks, 28);
+        const transcript = recorderState.speechTranscript.trim();
+        recorderState.mode = 'idle';
+
+        const newId = Date.now();
+        if (captured.objectUrl) voiceAudioCache.set(newId, captured.objectUrl);
+        state.items.push({
+          id: newId,
+          type: 'voice',
+          sender: state.activeInputSender,
+          duration: finalSeconds,
+          time: getCurrentHHMM(),
+          peaks,
+          audioData: captured.base64 || null,
+          transcript: transcript || '',
+          showTranscript: false,
+          reaction: '',
+        });
+        if (state.activeInputSender === 'me') state.deliveryStatus = 'Đã nhận';
+        saveState();
+        renderMessages();
+        chatScrollArea.scrollTo({ top: chatScrollArea.scrollHeight, behavior: 'smooth' });
+        setVoiceDockOpen(false);
       }
 
-      // Sự kiện Pointer cho nút Mic tròn xanh (hỗ trợ cả Chạm 1 lần & Bấm giữ + Vuốt trái/phải)
+      // Sự kiện Pointer cho nút Mic tròn xanh ở Hình 1:
+      // - Giữ tay (>= 220ms): Hiện Hình 2 -> nói xong thả tay gửi luôn (hoặc vuốt trái hủy / vuốt phải sang Hình 3)
+      // - Bấm 1 chạm (< 220ms): Hiện thẳng Hình 3 (Xóa • Gửi • Nghe lại)
       voiceRecordBtn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        startVoiceRecording(e);
+        beginRecordingSession(e);
       });
 
       window.addEventListener('pointermove', (e) => {
-        if (!recorderState.isRecording || recorderState.isLocked) return;
+        if (recorderState.mode !== 'pending' && recorderState.mode !== 'hold') return;
         const dx = e.clientX - recorderState.startX;
 
-        // Vuốt sang phải > 52px -> Khóa chế độ rảnh tay
-        if (dx > 52) {
-          recorderState.isLocked = true;
-          recorderState.isCancelZone = false;
-          updateRecordingHintUI();
+        // Nếu đang nhấn xuống và kéo ngay > 14px -> Hiện Hình 2 ngay lập tức
+        if (recorderState.mode === 'pending' && Math.abs(dx) > 14) {
+          showHoldSheet();
+        }
+        if (recorderState.mode !== 'hold') return;
+
+        // Vuốt sang phải > 54px -> Bật chế độ rảnh tay (Hình 3)
+        if (dx > 54) {
+          showHandsFreeSheet();
           return;
         }
 
-        // Vuốt sang trái < -48px -> Vùng hủy thùng rác
+        const hoverLock = dx > 26;
         const inCancel = dx < -48;
-        if (inCancel !== recorderState.isCancelZone) {
+        if (inCancel !== recorderState.isCancelZone || hoverLock !== recorderState.isLockHover) {
           recorderState.isCancelZone = inCancel;
-          updateRecordingHintUI();
+          recorderState.isLockHover = hoverLock;
+          updateRecordingOverlayUI();
         }
       });
 
-      window.addEventListener('pointerup', (e) => {
-        if (!recorderState.isRecording) return;
-        if (recorderState.isLocked) return; // Đang rảnh tay thì đợi người dùng bấm Gửi hoặc Hủy
+      window.addEventListener('pointerup', () => {
+        if (recorderState.mode === 'pending') {
+          // Người dùng BẤM NHANH 1 chạm -> Hiện Hình 3 (Xóa • Gửi • Nghe lại)
+          showHandsFreeSheet();
+          return;
+        }
+        if (recorderState.mode === 'hold') {
+          // Người dùng đang GIỮ ở Hình 2 -> Thả tay ra: nếu ở vùng hủy thì xóa, không thì gửi luôn!
+          if (recorderState.isCancelZone) {
+            finishVoiceRecording(false);
+          } else {
+            finishVoiceRecording(true);
+          }
+        }
+      });
 
-        const elapsed = performance.now() - recorderState.startTimeMs;
-        const dx = Math.abs(e.clientX - recorderState.startX);
-
-        if (recorderState.isCancelZone) {
+      window.addEventListener('pointercancel', () => {
+        if (recorderState.mode === 'pending' || recorderState.mode === 'hold') {
           finishVoiceRecording(false);
-          return;
         }
-
-        // Nếu chạm nhanh < 280ms ("Bấm để ghi âm") -> Tự động bật chế độ rảnh tay!
-        if (elapsed < 280 && dx < 20) {
-          recorderState.isLocked = true;
-          updateRecordingHintUI();
-          return;
-        }
-
-        // Nếu bấm giữ lâu -> Thả tay để gửi ngay!
-        finishVoiceRecording(true);
       });
 
-      // Các nút bấm trực tiếp trong Overlay đang ghi âm
-      voiceCancelBtn.addEventListener('click', (e) => {
+      // Các nút bấm trong Hình 3 (Xóa • Gửi • Nghe lại)
+      voiceHfDeleteBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         finishVoiceRecording(false);
       });
 
-      voiceLockBtn.addEventListener('click', (e) => {
+      voiceHfSendBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!recorderState.isRecording) return;
-        recorderState.isLocked = true;
-        recorderState.isCancelZone = false;
-        updateRecordingHintUI();
+        finishVoiceRecording(true);
       });
 
-      voiceCenterActionBtn.addEventListener('click', (e) => {
+      voiceHfPreviewBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!recorderState.isRecording) return;
-        finishVoiceRecording(true);
+        toggleHandsFreePreview();
       });
 
       // ==========================================
