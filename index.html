@@ -1,0 +1,3252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Zalo" />
+  <meta name="theme-color" content="#0084FF" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="webManifest" rel="manifest" href="" />
+  <title>Zalo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      --zalo-blue-start: #0084FF;
+      --zalo-blue-end: #00A6FF;
+      --zalo-voice-blue: #0068FF;
+      --zalo-bg: #E2ECF4;
+      --zalo-sent-bg: #D5F0FF;
+      --zalo-sent-border: #BFE0F5;
+      --zalo-received-bg: #FFFFFF;
+      --zalo-date-bg: rgba(154, 165, 177, 0.72);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100%;
+      width: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #0B1120;
+      color: #F8FAFC;
+    }
+
+    /* Giao diện chuẩn màu Zalo iOS */
+    .zalo-header-gradient {
+      background: linear-gradient(90deg, var(--zalo-blue-start) 0%, var(--zalo-blue-end) 100%);
+    }
+
+    .zalo-chat-bg {
+      background-color: var(--zalo-bg);
+    }
+
+    /* Ẩn thanh cuộn trong khung chat để giống app thật 100% */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .thin-scrollbar::-webkit-scrollbar {
+      width: 5px;
+    }
+    .thin-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+
+    .grab-scroll {
+      cursor: grab;
+    }
+    .grab-scroll.grabbing {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    /* Khung điện thoại trên máy tính (Desktop) */
+    .phone-shell {
+      width: 390px;
+      height: min(844px, 95vh);
+      border-radius: 42px;
+      border: 8px solid #1E293B;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
+      transition: all 0.2s ease;
+    }
+
+    /* Chế độ Toàn màn hình trên PC */
+    body.fs-stretch .phone-shell {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      max-width: 100vw;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    body.fs-clean .phone-shell {
+      height: 98vh;
+      border: none;
+      border-radius: 24px;
+    }
+
+    /* Mobile: luôn tràn viền 100% sát mép trên/dưới */
+    @media (max-width: 640px) {
+      html, body {
+        background: linear-gradient(to bottom, #0084FF 0%, #0084FF 50%, #FFFFFF 50%, #FFFFFF 100%);
+        height: 100%;
+        width: 100%;
+      }
+      #phoneStage {
+        background: transparent;
+        width: 100%;
+        height: 100%;
+      }
+      .phone-shell {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        max-width: 100vw;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    .zalo-input-dock {
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), 6px);
+    }
+
+    /* Hiệu ứng 3 chấm sóng "Đang soạn tin" chuẩn Zalo iOS */
+    @keyframes zaloDotBounce {
+      0%, 60%, 100% {
+        transform: translateY(0);
+        opacity: 0.45;
+      }
+      30% {
+        transform: translateY(-3.5px);
+        opacity: 1;
+      }
+    }
+    .typing-dot {
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 9999px;
+      background-color: #22AEE0;
+      display: inline-block;
+      animation: zaloDotBounce 1.25s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(1) { animation-delay: 0s; }
+    .typing-dot:nth-child(2) { animation-delay: 0.18s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.36s; }
+
+    /* Thanh Đang soạn tin trượt lên/xuống mượt mà */
+    .typing-dock {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .typing-dock.show {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Bàn phím ảo iOS */
+    .ios-kbd-wrapper {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      background-color: #D1D4D9;
+    }
+    .ios-kbd-wrapper.open {
+      max-height: 275px;
+    }
+    .ios-key {
+      background: #FFFFFF;
+      color: #000000;
+      border-radius: 5px;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+      font-size: 17px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      cursor: pointer;
+      transition: background 0.06s;
+    }
+    .ios-key:active {
+      background: #CBD5E1;
+    }
+    .ios-key-func {
+      background: #ACB3BF;
+      color: #000000;
+      border-radius: 5px;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+      font-size: 13.5px;
+      font-weight: 500;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      cursor: pointer;
+    }
+    .ios-key-func:active {
+      background: #94A3B8;
+    }
+    .ios-key-send {
+      background: #0084FF;
+      color: #FFFFFF;
+      border-radius: 5px;
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+      font-size: 14px;
+      font-weight: 600;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      cursor: pointer;
+    }
+    .ios-key-send:active {
+      background: #006EDC;
+    }
+
+    /* =========================================================
+       KHUNG GHI ÂM ZALO iOS (IDLE DOCK & RECORDING SHEET)
+       ========================================================= */
+    .zalo-voice-dock {
+      max-height: 0;
+      overflow: hidden;
+      background-color: #FFFFFF;
+      transition: max-height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .zalo-voice-dock.open {
+      max-height: 270px;
+    }
+
+    /* Hiệu ứng sóng lan tỏa quanh nút Mic khi đang ghi âm */
+    @keyframes voicePulseHalo {
+      0% {
+        transform: scale(1);
+        opacity: 0.45;
+      }
+      70% {
+        transform: scale(1.36);
+        opacity: 0.08;
+      }
+      100% {
+        transform: scale(1.42);
+        opacity: 0;
+      }
+    }
+    .voice-pulse-ring {
+      animation: voicePulseHalo 1.5s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+    }
+
+    /* Hiệu ứng trượt lên của sheet ghi âm */
+    .voice-sheet-overlay {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .voice-sheet-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .voice-sheet-card {
+      transform: translateY(100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .voice-sheet-overlay.open .voice-sheet-card {
+      transform: translateY(0);
+    }
+
+    /* Các thanh sóng âm mượt mà */
+    .live-wave-bar {
+      width: 2.5px;
+      border-radius: 9999px;
+      background-color: #007AFF;
+      transition: height 0.08s ease-out;
+    }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-pill {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+
+    /* Safe area cho iPhone */
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+  </style>
+</head>
+<body class="flex w-screen overflow-hidden">
+
+  <!-- =========================================================
+       KHU VỰC HIỂN THỊ ĐIỆN THOẠI ZALO (TRUNG TÂM / TRÀN VIỀN)
+       ========================================================= -->
+  <main id="phoneStage" class="flex-1 flex items-center justify-center bg-transparent sm:bg-slate-950 relative overflow-hidden">
+
+    <!-- KHUNG APP ZALO iOS -->
+    <div id="phoneShell" class="phone-shell relative flex flex-col overflow-hidden bg-[#E2ECF4] w-full">
+
+      <!-- 1. TOP HEADER: ZALO NAV BAR -->
+      <header class="zalo-header-gradient flex-none text-white select-none z-20 safe-top">
+        <div class="h-[52px] px-2.5 flex items-center justify-between">
+          <!-- Trái: Nút quay lại + (Avatar tùy chọn) + Tên & Trạng thái -->
+          <div class="flex items-center gap-1.5 min-w-0 flex-1">
+            <button id="navBackBtn" type="button" title="Mở bảng điều khiển" class="p-1.5 rounded-full active:bg-white/15 transition flex-none">
+              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <!-- Ảnh đại diện nhỏ trên thanh tiêu đề (tùy chọn bật/tắt, chạm để đổi ảnh) -->
+            <img id="headerAvatar" src="" alt="Avatar" title="Chạm để đổi ảnh đại diện" class="hidden w-[32px] h-[32px] rounded-full object-cover border border-white/40 flex-none cursor-pointer active:scale-95 transition mr-0.5 bg-white/20" />
+            <div id="navProfileTrigger" class="min-w-0 cursor-pointer py-0.5 pr-2" title="Chạm để sửa tên, ảnh đại diện & trạng thái">
+              <div id="headerName" class="text-[17px] font-semibold leading-[1.2] truncate">Mẹ</div>
+              <div id="headerStatus" class="text-[12px] text-white/90 leading-[1.2] truncate mt-[1px]">Truy cập 20 phút trước</div>
+            </div>
+          </div>
+
+          <!-- Phải: 3 Icon chuẩn Zalo iOS -->
+          <div class="flex items-center gap-1 flex-none pr-1">
+            <!-- Phone -->
+            <button id="navPhoneBtn" type="button" title="Thêm thẻ cuộc gọi nhỡ nhanh" class="p-2 rounded-full active:bg-white/15 transition">
+              <svg class="w-[21px] h-[21px]" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+              </svg>
+            </button>
+
+            <!-- Video (Phím tắt bí mật: Bật/tắt "••• Đang soạn tin") -->
+            <button id="navVideoBtn" type="button" title="Bật/Tắt nhanh '••• Đang soạn tin'" class="p-2 rounded-full active:bg-white/15 transition">
+              <svg class="w-[23px] h-[23px]" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <rect x="2" y="6" width="14" height="12" rx="2.5"/>
+                <path d="M16 10l5-3v10l-5-3v-4z"/>
+              </svg>
+            </button>
+
+            <!-- Menu 3 gạch (Mở bảng điều khiển) -->
+            <button id="navMenuBtn" type="button" title="Mở bảng điều khiển & Toàn màn hình" class="p-2 rounded-full active:bg-white/15 transition">
+              <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" viewBox="0 0 24 24">
+                <circle cx="4.5" cy="7" r="0.9" fill="currentColor" stroke="none"/>
+                <line x1="8" y1="7" x2="20" y2="7"/>
+                <circle cx="4.5" cy="12" r="0.9" fill="currentColor" stroke="none"/>
+                <line x1="8" y1="12" x2="20" y2="12"/>
+                <circle cx="4.5" cy="17" r="0.9" fill="currentColor" stroke="none"/>
+                <line x1="8" y1="17" x2="20" y2="17"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. KHUNG CHAT + THANH "••• ĐANG SOẠN TIN" -->
+      <div class="relative flex-1 flex flex-col overflow-hidden zalo-chat-bg">
+        <!-- Vùng cuộn tin nhắn -->
+        <div id="chatScrollArea" class="grab-scroll no-scrollbar flex-1 overflow-y-auto px-3 pt-2 pb-10 space-y-1.5">
+          <!-- Render động bằng JS -->
+        </div>
+
+        <!-- THANH "••• Đang soạn tin" NẰM SÁT GÓC TRÁI TRÊN THANH NHẬP TIN -->
+        <div id="typingDock" class="typing-dock absolute left-0 bottom-0 z-10">
+          <div class="bg-white rounded-tr-[10px] pl-3 pr-3.5 py-[6px] flex items-center gap-2 shadow-[1px_-1px_4px_rgba(0,0,0,0.04)] border-t border-r border-black/[0.03]">
+            <div class="flex items-center gap-[3.5px] pt-[1px]">
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+              <span class="typing-dot"></span>
+            </div>
+            <span class="text-[13.5px] font-medium text-[#2CA6C9] leading-none tracking-[-0.1px]">Đang soạn tin</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. THANH NHẬP TIN NHẮN ZALO PHÍA DƯỚI -->
+      <div class="zalo-input-dock flex-none bg-white border-t border-[#E6E8EB] z-20">
+        <div class="px-2.5 py-[7px] flex items-center gap-2">
+          <!-- Icon Sticker mặt cười lè lưỡi chuẩn Zalo -->
+          <button id="stickerBtn" type="button" class="p-1 text-[#666666] active:opacity-60 transition flex-none">
+            <svg class="w-[26px] h-[26px]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="6.5"/>
+              <circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/>
+              <circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/>
+              <path stroke-linecap="round" d="M8.5 14c.9 1.3 2 2 3.5 2s2.6-.7 3.5-2"/>
+              <path stroke-linecap="round" d="M12.5 15.8v1.4a1.2 1.2 0 0 0 2.4 0v-1.8"/>
+            </svg>
+          </button>
+
+          <!-- Ô nhập tin nhắn -->
+          <input id="chatInput" type="text" autocomplete="off" placeholder="Tin nhắn"
+            class="flex-1 bg-transparent text-[16px] text-[#111111] placeholder-[#8E96A0] focus:outline-none py-1 min-w-0" />
+
+          <!-- 3 Icon khi ô nhập trống -->
+          <div id="inputRightIcons" class="flex items-center gap-2.5 text-[#666666] pr-0.5 flex-none">
+            <!-- Nút ••• (Chạm để đổi nhanh tư cách gửi Mình / Đối phương) -->
+            <button id="quickSwitchSenderBtn" type="button" title="Chạm để đổi bên gửi (Mình / Đối phương)" class="p-1 active:opacity-60 transition">
+              <svg class="w-[23px] h-[23px]" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <circle cx="5.5" cy="12" r="2.1"/>
+                <circle cx="12" cy="12" r="2.1"/>
+                <circle cx="18.5" cy="12" r="2.1"/>
+              </svg>
+            </button>
+            <!-- Mic icon: Chạm để mở/đóng bảng ghi âm Zalo -->
+            <button id="micTriggerBtn" type="button" title="Ghi âm giọng nói" class="p-1 active:opacity-60 transition text-[#666666]">
+              <!-- Outline icon (trạng thái thường) -->
+              <svg id="micIconOutline" class="w-[23px] h-[23px]" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v1a7 7 0 0 1-14 0v-1"/>
+                <line x1="12" y1="18" x2="12" y2="21"/>
+                <line x1="9" y1="21" x2="15" y2="21"/>
+              </svg>
+              <!-- Filled blue icon (khi đang mở khung ghi âm giống ảnh mẫu 1) -->
+              <svg id="micIconFilled" class="hidden w-[23px] h-[23px] text-[#007AFF]" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="8.5" y="2.5" width="7" height="11.5" rx="3.5"/>
+                <path d="M5.5 11a1 1 0 0 1 1 1 5.5 5.5 0 0 0 11 0 1 1 0 1 1 2 0 7.5 7.5 0 0 1-6.5 7.43V21h2.5a1 1 0 1 1 0 2h-7a1 1 0 1 1 0-2H11v-1.57A7.5 7.5 0 0 1 4.5 12a1 1 0 0 1 1-1z"/>
+              </svg>
+            </button>
+            <!-- Gallery icon -->
+            <button type="button" class="p-1 active:opacity-60 transition">
+              <svg class="w-[24px] h-[24px]" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="3"/>
+                <circle cx="8.5" cy="9.5" r="1.5"/>
+                <path d="M21 16l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L9 17l-2-2a1.5 1.5 0 0 0-2.1 0L3 17"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Nút Gửi máy bay giấy xanh Zalo -->
+          <button id="sendBtn" type="button" class="hidden p-1.5 text-[#0084FF] active:scale-90 transition flex-none">
+            <svg class="w-[25px] h-[25px]" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 4. KHUNG GHI ÂM ZALO iOS (TRẠNG THÁI CHỜ - CHUẨN ẢNH MẪU 1) -->
+        <div id="voiceIdleDock" class="zalo-voice-dock select-none border-t border-[#F0F2F5]">
+          <div class="pt-7 pb-6 px-5 flex flex-col items-center justify-between gap-6">
+            <!-- Dòng hướng dẫn -->
+            <div id="voiceIdleHint" class="text-[15.5px] text-[#222222] font-normal tracking-[-0.1px] text-center">
+              Bấm hoặc bấm giữ để ghi âm
+            </div>
+
+            <!-- Nút Mic tròn xanh Zalo -->
+            <button id="voiceRecordBtn" type="button" aria-label="Bấm hoặc bấm giữ để ghi âm"
+              class="w-[74px] h-[74px] rounded-full bg-[#0068FF] hover:bg-[#005CE6] active:scale-95 text-white flex items-center justify-center shadow-[0_6px_18px_rgba(0,104,255,0.28)] transition touch-none select-none cursor-pointer">
+              <svg class="w-[30px] h-[30px]" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="8.5" y="2.5" width="7" height="11.5" rx="3.5"/>
+                <path d="M5.5 11a1 1 0 0 1 1 1 5.5 5.5 0 0 0 11 0 1 1 0 1 1 2 0 7.5 7.5 0 0 1-6.5 7.43V21h2.5a1 1 0 1 1 0 2h-7a1 1 0 1 1 0-2H11v-1.57A7.5 7.5 0 0 1 4.5 12a1 1 0 0 1 1-1z"/>
+              </svg>
+            </button>
+
+            <!-- Thanh chuyển chế độ: Gửi bản ghi âm | Gửi dạng văn bản -->
+            <div class="inline-flex items-center p-[3px] rounded-full bg-[#F2F4F7] border border-black/[0.03]">
+              <button type="button" data-voicemode="audio"
+                class="voice-mode-tab px-5 py-[7px] rounded-full text-[13.5px] font-semibold bg-white text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.08)] transition">
+                Gửi bản ghi âm
+              </button>
+              <button type="button" data-voicemode="text"
+                class="voice-mode-tab px-5 py-[7px] rounded-full text-[13.5px] font-medium text-[#767A7F] transition">
+                Gửi dạng văn bản
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. BÀN PHÍM ẢO iOS TIẾNG VIỆT (TÙY CHỌN BẬT/TẮT) -->
+        <div id="iosVirtualKeyboard" class="ios-kbd-wrapper select-none">
+          <div class="h-9 bg-[#D1D4D9] border-t border-black/10 flex items-center justify-around px-2 text-[14px] text-slate-800">
+            <button type="button" class="kbd-suggest flex-1 py-1 text-center border-r border-black/10 active:bg-black/5">Dạ vâng</button>
+            <button type="button" class="kbd-suggest flex-1 py-1 text-center border-r border-black/10 active:bg-black/5">Ok nè</button>
+            <button type="button" class="kbd-suggest flex-1 py-1 text-center active:bg-black/5">Đang về</button>
+          </div>
+          <div class="px-1 pt-1.5 pb-2 space-y-2">
+            <div class="grid grid-cols-10 gap-[5px]">
+              <div class="ios-key" data-key="q">q</div><div class="ios-key" data-key="w">w</div><div class="ios-key" data-key="e">e</div>
+              <div class="ios-key" data-key="r">r</div><div class="ios-key" data-key="t">t</div><div class="ios-key" data-key="y">y</div>
+              <div class="ios-key" data-key="u">u</div><div class="ios-key" data-key="i">i</div><div class="ios-key" data-key="o">o</div>
+              <div class="ios-key" data-key="p">p</div>
+            </div>
+            <div class="grid grid-cols-9 gap-[5px] px-3.5">
+              <div class="ios-key" data-key="a">a</div><div class="ios-key" data-key="s">s</div><div class="ios-key" data-key="d">d</div>
+              <div class="ios-key" data-key="f">f</div><div class="ios-key" data-key="g">g</div><div class="ios-key" data-key="h">h</div>
+              <div class="ios-key" data-key="j">j</div><div class="ios-key" data-key="k">k</div><div class="ios-key" data-key="l">l</div>
+            </div>
+            <div class="flex gap-[5px]">
+              <div id="kbdShift" class="ios-key-func w-[42px]">⇧</div>
+              <div class="flex-1 grid grid-cols-7 gap-[5px]">
+                <div class="ios-key" data-key="z">z</div><div class="ios-key" data-key="x">x</div><div class="ios-key" data-key="c">c</div>
+                <div class="ios-key" data-key="v">v</div><div class="ios-key" data-key="b">b</div><div class="ios-key" data-key="n">n</div>
+                <div class="ios-key" data-key="m">m</div>
+              </div>
+              <div id="kbdBackspace" class="ios-key-func w-[42px]">⌫</div>
+            </div>
+            <div class="flex gap-[5px]">
+              <div id="kbdHide" class="ios-key-func w-[46px] text-xs">Ẩn</div>
+              <div id="kbdSpace" class="ios-key flex-1 text-[14px]">dấu cách</div>
+              <div id="kbdSend" class="ios-key-send w-[76px]">Gửi</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           OVERLAY ĐANG GHI ÂM ZALO iOS (CHUẨN ẢNH MẪU 2)
+           Nằm trong khung điện thoại để hiển thị chân thực 100%
+           ========================================================= -->
+      <div id="voiceRecordingOverlay" class="voice-sheet-overlay absolute inset-0 z-30 flex flex-col justify-end bg-black/45 select-none">
+        <!-- Sheet trắng bo tròn phía trên -->
+        <div class="voice-sheet-card bg-white rounded-t-[20px] pt-6 pb-8 px-5 flex flex-col items-center safe-bottom shadow-[0_-8px_30px_rgba(0,0,0,0.16)]">
+
+          <!-- Thanh sóng âm xanh + Bộ đếm thời gian 00:00 -->
+          <div class="w-full max-w-[300px] bg-[#F0F7FF] rounded-full px-5 py-3 flex items-center justify-between gap-3.5">
+            <div id="liveWaveformContainer" class="flex-1 flex items-center justify-between gap-[3px] h-[26px]">
+              <!-- 28 thanh sóng âm render động bằng JS -->
+            </div>
+            <span id="liveRecordTimer" class="text-[15px] font-medium text-[#333333] tabular-nums tracking-tight flex-none">00:00</span>
+          </div>
+
+          <!-- Hiển thị văn bản nhận diện tạm thời (nếu chọn "Gửi dạng văn bản") -->
+          <div id="liveSpeechPreview" class="hidden mt-2.5 max-w-[300px] text-center text-[13px] text-[#0068FF] bg-blue-50 px-3 py-1.5 rounded-xl line-clamp-2"></div>
+
+          <!-- Dòng hướng dẫn 2 dòng giống Zalo iOS -->
+          <div id="voiceRecordingHint" class="mt-5 text-center text-[14.5px] leading-[1.48] text-[#222222] min-h-[43px]">
+            <div>Thả tay để gửi</div>
+            <div>Vuốt sang phải để bật chế độ rảnh tay</div>
+          </div>
+
+          <!-- Hàng điều khiển: Thùng rác (Trái) • Nút Mic/Gửi xanh (Giữa) • Khóa rảnh tay (Phải) -->
+          <div class="mt-5 w-full max-w-[290px] flex items-center justify-between px-2">
+            <!-- Nút Xóa / Hủy ghi âm -->
+            <button id="voiceCancelBtn" type="button" title="Hủy bản ghi âm"
+              class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] hover:bg-slate-100 active:scale-90 transition-all">
+              <svg class="w-[24px] h-[24px]" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h14a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9zm-2.5 6a.75.75 0 0 1 .75.75v9.75A1.5 1.5 0 0 0 8.75 21h6.5a1.5 1.5 0 0 0 1.5-1.5V9.75a.75.75 0 0 1 1.5 0v9.75a3 3 0 0 1-3 3h-6.5a3 3 0 0 1-3-3V9.75A.75.75 0 0 1 6.5 9z"/>
+                <path d="M7.5 8h9l-.7 11.2a1.5 1.5 0 0 1-1.5 1.4H9.7a1.5 1.5 0 0 1-1.5-1.4L7.5 8z"/>
+              </svg>
+            </button>
+
+            <!-- Nút Mic xanh trung tâm có vòng lan tỏa (chuyển thành nút Gửi khi ở chế độ rảnh tay) -->
+            <div class="relative flex items-center justify-center">
+              <span id="voicePulseRing" class="voice-pulse-ring absolute w-[74px] h-[74px] rounded-full bg-[#0068FF]/25 pointer-events-none"></span>
+              <span class="absolute w-[84px] h-[84px] rounded-full bg-[#0068FF]/10 pointer-events-none"></span>
+              <button id="voiceCenterActionBtn" type="button" title="Gửi bản ghi âm"
+                class="relative w-[70px] h-[70px] rounded-full bg-[#005CE6] active:scale-95 text-white flex items-center justify-center shadow-[0_6px_20px_rgba(0,92,230,0.35)] transition-transform">
+                <!-- Icon Mic khi đang bấm giữ -->
+                <svg id="voiceCenterMicIcon" class="w-[29px] h-[29px]" fill="currentColor" viewBox="0 0 24 24">
+                  <rect x="8.5" y="2.5" width="7" height="11.5" rx="3.5"/>
+                  <path d="M5.5 11a1 1 0 0 1 1 1 5.5 5.5 0 0 0 11 0 1 1 0 1 1 2 0 7.5 7.5 0 0 1-6.5 7.43V21h2.5a1 1 0 1 1 0 2h-7a1 1 0 1 1 0-2H11v-1.57A7.5 7.5 0 0 1 4.5 12a1 1 0 0 1 1-1z"/>
+                </svg>
+                <!-- Icon Máy bay giấy Gửi khi ở chế độ rảnh tay -->
+                <svg id="voiceCenterSendIcon" class="hidden w-[28px] h-[28px] translate-x-[2px]" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Nút Khóa chế độ rảnh tay -->
+            <button id="voiceLockBtn" type="button" title="Bật chế độ rảnh tay"
+              class="w-12 h-12 rounded-full flex items-center justify-center text-[#3D4249] hover:bg-slate-100 active:scale-90 transition-all">
+              <svg class="w-[23px] h-[23px]" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 5a3 3 0 1 1 6 0v3H9V7zm3 7a1.5 1.5 0 0 1 .75 2.8V18a.75.75 0 0 1-1.5 0v-1.2A1.5 1.5 0 0 1 12 14z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- =========================================================
+       BẢNG ĐIỀU KHIỂN (SIDEBAR TRÊN DESKTOP / DRAWER TRÊN MOBILE)
+       ========================================================= -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 bg-black/55 backdrop-blur-[2px] z-40"></div>
+
+  <aside id="controlPanel" class="fixed sm:static inset-y-0 right-0 z-50 w-[90vw] max-w-[390px] sm:w-[390px] bg-slate-900 border-l border-slate-800 flex flex-col transform translate-x-full sm:translate-x-0 transition-transform duration-250 shadow-2xl">
+
+    <!-- Header bảng điều khiển -->
+    <div class="flex-none px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg zalo-header-gradient flex items-center justify-center font-bold text-white text-xs shadow">Z</div>
+        <div>
+          <h1 class="text-sm font-semibold text-white leading-tight">Điều Khiển Zalo iOS</h1>
+          <p class="text-[11px] text-slate-400">Chạm mic để ghi âm • Chạm tin nhắn để sửa</p>
+        </div>
+      </div>
+      <button id="closePanelBtn" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- 3 Tab điều hướng -->
+    <div class="flex-none flex border-b border-slate-800 px-2 pt-2 gap-1 bg-slate-900">
+      <button data-tab="live" class="panel-tab flex-1 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-[#0084FF] text-[#38BDF8] bg-slate-800/60 transition">
+        Nhanh (Live)
+      </button>
+      <button data-tab="add" class="panel-tab flex-1 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+        + Tin & Ghi âm
+      </button>
+      <button data-tab="profile" class="panel-tab flex-1 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+        Hồ sơ & Mẫu
+      </button>
+    </div>
+
+    <!-- Nội dung các Tab -->
+    <div class="flex-1 overflow-y-auto thin-scrollbar p-4 space-y-4">
+
+      <!-- ================= TAB 1: NHANH (LIVE CONTROL) ================= -->
+      <div id="tab-live" class="tab-pane space-y-3.5">
+
+        <!-- Đổi nhanh Ảnh đại diện đối phương ngay tại Tab 1 -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-white">Ảnh đại diện đối phương</span>
+            <button id="openAvatarModalBtn" type="button" class="text-[11px] font-medium text-blue-300 hover:text-blue-200 transition">Tùy chỉnh / Link ảnh</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <img id="liveAvatarPreview" src="" alt="Avatar đối phương" class="w-12 h-12 rounded-full object-cover border-2 border-blue-500/60 flex-none bg-slate-700 cursor-pointer" title="Chạm để tùy chỉnh ảnh" />
+            <div class="flex-1 flex flex-col gap-1.5 min-w-0">
+              <label class="w-full text-center py-2 px-3 rounded-xl zalo-header-gradient hover:brightness-110 text-white text-xs font-semibold cursor-pointer shadow transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                <span>Chọn ảnh từ máy</span>
+                <input id="liveAvatarUpload" type="file" accept="image/*" class="hidden" />
+              </label>
+              <p class="text-[10.5px] text-slate-400 truncate">Hoặc chạm thẳng vào avatar bên cạnh tin nhắn</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nút Toàn màn hình (Fullscreen API) -->
+        <div class="bg-gradient-to-br from-blue-950/60 to-slate-800/80 border border-blue-500/30 rounded-2xl p-3.5 space-y-3">
+          <button id="toggleFullscreenBtn" type="button" class="w-full py-2.5 px-4 rounded-xl zalo-header-gradient hover:brightness-110 text-white text-sm font-semibold shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+            </svg>
+            <span id="fullscreenBtnLabel">Vào Toàn màn hình (Ẩn thanh web)</span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-fsmode="stretch" class="fs-mode-btn py-1.5 rounded-lg text-[11.5px] font-medium border border-blue-500 bg-blue-500/20 text-blue-200 transition">
+              Tràn màn hình 100%
+            </button>
+            <button type="button" data-fsmode="clean" class="fs-mode-btn py-1.5 rounded-lg text-[11.5px] font-medium border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 transition">
+              Khung dọc sạch (PC)
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            <strong class="text-amber-300">Lưu ý trên iPhone:</strong> Mở bằng <strong>Safari</strong> → <strong>Chia sẻ (↑)</strong> → <strong>Thêm vào MH chính</strong> → mở icon <strong>Zalo</strong> ngoài màn hình chính để tràn viền 100%.
+          </p>
+        </div>
+
+        <!-- Công tắc nổi bật: Hiện "••• Đang soạn tin" -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-white flex items-center gap-1.5">
+              <span>Hiện "••• Đang soạn tin"</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Mẹo: Bấm phím <kbd class="px-1 py-0.5 bg-slate-700 rounded text-[10px]">T</kbd> hoặc chạm icon Video trên header</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer flex-none">
+            <input id="toggleTypingSwitch" type="checkbox" class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0084FF]"></div>
+          </label>
+        </div>
+
+        <!-- Đổi tư cách gửi tin ở thanh nhập dưới cùng (áp dụng cho cả Tin nhắn & Ghi âm) -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-2">
+          <div class="text-xs font-semibold text-slate-300">Thanh nhập & Ghi âm bên dưới đang gửi tư cách:</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-activesender="me" class="active-sender-btn py-2 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/20 text-blue-200 transition">
+              Mình (Bong bóng xanh)
+            </button>
+            <button type="button" data-activesender="them" class="active-sender-btn py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 transition">
+              Đối phương (Trắng)
+            </button>
+          </div>
+        </div>
+
+        <!-- Tùy chỉnh trạng thái truy cập dưới tên -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-white">Trạng thái truy cập (dưới tên)</div>
+              <div class="text-[11px] text-slate-400">Tắt đi hoặc để trống để ẩn (offline rất lâu)</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer flex-none">
+              <input id="toggleShowStatus" type="checkbox" checked class="sr-only peer" />
+              <div class="w-10 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0084FF]"></div>
+            </label>
+          </div>
+          <input id="liveStatusInput" type="text" placeholder="Để trống nếu muốn ẩn hoàn toàn..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-status="" class="quick-status-btn text-[11px] px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 transition">Ẩn (Offline lâu)</button>
+            <button type="button" data-status="Vừa mới truy cập" class="quick-status-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">Vừa mới truy cập</button>
+            <button type="button" data-status="Truy cập 20 phút trước" class="quick-status-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">20 phút trước</button>
+            <button type="button" data-status="Truy cập 2 giờ trước" class="quick-status-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">2 giờ trước</button>
+            <button type="button" data-status="Truy cập 3 ngày trước" class="quick-status-btn text-[11px] px-2.5 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">3 ngày trước</button>
+          </div>
+        </div>
+
+        <!-- Tùy chọn Bàn phím ảo -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-semibold text-slate-200">Bàn phím ảo iOS</div>
+              <div class="text-[11px] text-slate-400">Trượt lên khi nhấn vào ô Tin nhắn (tiện trên PC)</div>
+            </div>
+            <input id="toggleVirtualKbd" type="checkbox" class="w-4 h-4 accent-[#0084FF] cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Tự động cuộn mượt để quay clip -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-200">Tự động cuộn mượt (Quay clip)</span>
+            <span id="scrollSpeedLabel" class="text-[11px] font-mono text-blue-300">40 px/s</span>
+          </div>
+          <div class="flex gap-2">
+            <button id="autoScrollBtn" type="button" class="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+              ▶ Bắt đầu tự cuộn
+            </button>
+            <button id="scrollDirBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">
+              ↓ Xuống
+            </button>
+          </div>
+          <input id="scrollSpeedSlider" type="range" min="15" max="150" value="40" class="w-full accent-[#0084FF] cursor-pointer" />
+        </div>
+      </div>
+
+      <!-- ================= TAB 2: THÊM TIN NHẮN, GHI ÂM & MỐC XƯA ================= -->
+      <div id="tab-add" class="tab-pane hidden space-y-4">
+
+        <!-- Thêm nhanh Tin nhắn Ghi âm (Voice Message) -->
+        <div class="bg-slate-800/70 border border-blue-500/30 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-blue-300 uppercase tracking-wider">Thêm tin nhắn ghi âm (Voice)</span>
+            <span class="text-[10.5px] text-slate-400">Hoặc bấm icon Mic dưới khung chat</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-voicesender="me" class="voice-form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/20 text-blue-200 transition">Mình (Phải)</button>
+            <button type="button" data-voicesender="them" class="voice-form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition">Đối phương (Trái)</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">Thời lượng (giây)</label>
+              <input id="formVoiceDuration" type="number" min="1" max="3599" value="6" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">Giờ gửi (trống = giờ thực)</label>
+              <input id="formVoiceTime" type="text" placeholder="VD: 12:00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Nội dung chuyển văn bản khi bấm nút [A✦] (tùy chọn)</label>
+            <input id="formVoiceTranscript" type="text" placeholder="VD: Alo con đang về tới nhà rồi nha mẹ" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+          </div>
+          <button id="addVoiceMsgBtn" type="button" class="w-full py-2.5 rounded-xl zalo-header-gradient hover:brightness-110 text-white text-xs font-semibold shadow transition">
+            + Thêm bong bóng ghi âm
+          </button>
+        </div>
+
+        <!-- Thêm mốc ngày tháng năm -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-2.5">
+          <div class="text-xs font-semibold text-blue-300 uppercase tracking-wider">Thêm mốc ngày / giờ giữa màn hình</div>
+          <div class="flex gap-2">
+            <input id="newDateText" type="text" placeholder="VD: 14/02/2018 hoặc 10:04 Hôm nay" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <button id="addDateBtn" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition whitespace-nowrap">+ Thêm</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" id="presetNowDate" class="text-[11px] px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 hover:bg-blue-500/30 transition">Giờ thực tế Hôm nay</button>
+            <button type="button" class="quick-date-btn text-[11px] px-2 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">14/02/2018</button>
+            <button type="button" class="quick-date-btn text-[11px] px-2 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">20/11/2019</button>
+            <button type="button" class="quick-date-btn text-[11px] px-2 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">01/01/2021</button>
+            <button type="button" class="quick-date-btn text-[11px] px-2 py-1 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">20:29 Hôm qua</button>
+          </div>
+        </div>
+
+        <!-- Thêm tin nhắn văn bản -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-3">
+          <div class="text-xs font-semibold text-blue-300 uppercase tracking-wider">Thêm tin nhắn văn bản</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-formsender="them" class="form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/20 text-blue-200 transition">Đối phương (Trái)</button>
+            <button type="button" data-formsender="me" class="form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition">Mình (Phải)</button>
+          </div>
+          <textarea id="formMsgText" rows="3" placeholder="Nhập nội dung tin nhắn..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-none"></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">Giờ gửi (trống = giờ thực)</label>
+              <input id="formMsgTime" type="text" placeholder="VD: 16:32" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">Cảm xúc (Reaction)</label>
+              <select id="formMsgReact" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500">
+                <option value="">Không có</option>
+                <option value="♡">♡ (Nút thả tim Zalo)</option>
+                <option value="❤️">❤️ Tim đỏ</option>
+                <option value="😂">😂 Haha</option>
+                <option value="👍">👍 Like</option>
+              </select>
+            </div>
+          </div>
+          <button id="addTextMsgBtn" type="button" class="w-full py-2.5 rounded-xl zalo-header-gradient hover:brightness-110 text-white text-xs font-semibold shadow transition">
+            + Thêm tin nhắn
+          </button>
+        </div>
+
+        <!-- Thêm thẻ Cuộc gọi nhỡ chuẩn Zalo -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-2.5">
+          <div class="text-xs font-semibold text-rose-300 uppercase tracking-wider">Thêm thẻ Cuộc gọi nhỡ (Bạn bị nhỡ)</div>
+          <div class="flex gap-2">
+            <input id="missedCallTime" type="text" placeholder="Giờ (VD: 16:21)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+            <button id="addMissedCallBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition whitespace-nowrap">
+              + Cuộc gọi nhỡ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= TAB 3: HỒ SƠ & MẪU CÓ SẴN ================= -->
+      <div id="tab-profile" class="tab-pane hidden space-y-4">
+
+        <!-- Thông tin đối phương & Quản lý Ảnh đại diện chi tiết -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-3.5">
+          <div class="text-xs font-semibold text-blue-300 uppercase tracking-wider">Thông tin & Ảnh đại diện đối phương</div>
+
+          <!-- Khu vực ảnh đại diện -->
+          <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-3 space-y-3">
+            <div class="flex items-center gap-3">
+              <img id="profileAvatarPreview" src="" alt="Avatar" class="w-14 h-14 rounded-full object-cover border-2 border-blue-500/70 flex-none bg-slate-800" />
+              <div class="flex-1 space-y-1.5 min-w-0">
+                <label class="w-full text-center py-2 px-3 rounded-xl zalo-header-gradient hover:brightness-110 text-xs font-semibold text-white cursor-pointer transition flex items-center justify-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                  </svg>
+                  <span>Tải ảnh từ máy</span>
+                  <input id="profileAvatarUpload" type="file" accept="image/*" class="hidden" />
+                </label>
+                <div class="flex gap-1.5">
+                  <button id="resetAvatarBtn" type="button" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-300 transition">
+                    Avatar mặc định
+                  </button>
+                  <button id="cycleAvatarPosBtn" type="button" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-blue-300 transition">
+                    Căn ảnh: Giữa
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dán link ảnh trực tiếp -->
+            <div class="flex gap-1.5">
+              <input id="profileAvatarUrlInput" type="url" placeholder="Hoặc dán link ảnh (https://...)" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11.5px] text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 min-w-0" />
+              <button id="applyAvatarUrlBtn" type="button" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11.5px] font-semibold transition flex-none">Dùng</button>
+            </div>
+
+            <!-- Chọn nhanh avatar mẫu -->
+            <div>
+              <div class="text-[11px] text-slate-400 mb-1.5">Chọn nhanh avatar mẫu:</div>
+              <div id="avatarPresetGrid" class="flex items-center gap-2 flex-wrap"></div>
+            </div>
+
+            <!-- Tùy chọn hiển thị avatar -->
+            <div class="pt-2 border-t border-slate-800 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11.5px] text-slate-300">Kiểu hiện avatar trong chat</span>
+                <select id="avatarDisplayMode" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-blue-500">
+                  <option value="first">Tin đầu mỗi cụm (Chuẩn Zalo)</option>
+                  <option value="all">Hiện ở mọi tin đối phương</option>
+                  <option value="none">Ẩn avatar trong chat</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11.5px] text-slate-300">Hiện avatar nhỏ trên thanh xanh</span>
+                <label class="relative inline-flex items-center cursor-pointer flex-none">
+                  <input id="toggleHeaderAvatar" type="checkbox" class="sr-only peer" />
+                  <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0084FF]"></div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tên hiển thị -->
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Tên hiển thị</label>
+            <input id="profileNameInput" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <!-- Trạng thái truy cập -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-[11px] text-slate-400">Trạng thái truy cập</label>
+              <button id="clearStatusBtn" type="button" class="text-[11px] text-rose-300 hover:text-rose-200 transition">Ẩn (Offline rất lâu)</button>
+            </div>
+            <input id="profileStatusInput" type="text" placeholder="Để trống để ẩn dòng trạng thái..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" data-status="" class="quick-status-btn text-[10.5px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/25 transition">Không hiển thị</button>
+              <button type="button" data-status="Vừa mới truy cập" class="quick-status-btn text-[10.5px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">Vừa mới truy cập</button>
+              <button type="button" data-status="Truy cập 5 phút trước" class="quick-status-btn text-[10.5px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">5 phút trước</button>
+              <button type="button" data-status="Truy cập 1 tuần trước" class="quick-status-btn text-[10.5px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">1 tuần trước</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 Mẫu kịch bản có sẵn -->
+        <div class="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-3.5 space-y-2.5">
+          <div class="text-xs font-semibold text-blue-300 uppercase tracking-wider">Chọn mẫu tin nhắn có sẵn</div>
+          <button id="loadTemplateOldBtn" type="button" class="w-full text-left p-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 transition">
+            <div class="text-xs font-semibold text-white">Mẫu 1: Ký ức ngày xưa (2018 – Hôm nay)</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Tin nhắn kéo dài nhiều năm 2018, 2019, 2021, 2023 đến giờ thực tế hôm nay để lướt hoài niệm.</div>
+          </button>
+          <button id="loadTemplateMomBtn" type="button" class="w-full text-left p-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 transition">
+            <div class="text-xs font-semibold text-white">Mẫu 2: Tin nhắn Gia đình / Mẹ (Có tin ghi âm)</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Gồm thẻ Bạn bị nhỡ - GỌI LẠI, tin nhắn hỏi thăm, tin nhắn thoại và mốc Hôm nay.</div>
+          </button>
+        </div>
+
+        <!-- Xóa toàn bộ -->
+        <button id="openClearModalBtn" type="button" class="w-full py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 text-xs font-semibold border border-rose-800/60 transition">
+          Xóa toàn bộ tin nhắn
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       MODAL 1: MENU HÀNH ĐỘNG KHI CHẠM VÀO TIN NHẮN
+       ========================================================= -->
+  <div id="msgActionModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <span class="text-sm font-semibold text-white">Chỉnh sửa tin nhắn</span>
+        <button id="closeMsgModalBtn" type="button" class="text-slate-400 hover:text-white text-sm px-2">✕</button>
+      </div>
+
+      <div id="editMsgFields" class="space-y-2.5">
+        <div id="editMsgTextWrap">
+          <label id="editMsgTextLabel" class="text-[11px] text-slate-400 block mb-1">Nội dung</label>
+          <textarea id="editMsgText" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 resize-none"></textarea>
+        </div>
+        <!-- Thời lượng riêng cho tin nhắn thoại (chỉ hiện khi sửa voice message) -->
+        <div id="editVoiceDurationWrap" class="hidden">
+          <label class="text-[11px] text-slate-400 block mb-1">Thời lượng ghi âm (giây)</label>
+          <input id="editVoiceDuration" type="number" min="1" max="3599" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Giờ hiển thị</label>
+            <input id="editMsgTime" type="text" placeholder="16:32" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" />
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Bên gửi</label>
+            <select id="editMsgSender" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
+              <option value="me">Mình</option>
+              <option value="them">Đối phương</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">Cảm xúc</label>
+            <select id="editMsgReact" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
+              <option value="">Không</option>
+              <option value="♡">♡</option>
+              <option value="❤️">❤️</option>
+              <option value="😂">😂</option>
+              <option value="👍">👍</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="saveMsgEditBtn" type="button" class="col-span-2 py-2.5 rounded-xl zalo-header-gradient text-white text-xs font-semibold">Lưu thay đổi</button>
+        <button id="insertDateAboveBtn" type="button" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 text-xs font-medium">+ Chèn mốc ngày trên</button>
+        <button id="recallMsgBtn" type="button" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-medium">Thu hồi tin nhắn</button>
+        <button id="deleteMsgBtn" type="button" class="col-span-2 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-semibold border border-rose-800/50">Xóa tin nhắn này</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: SỬA / XÓA MỐC NGÀY THÁNG
+       ========================================================= -->
+  <div id="dateEditModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-semibold text-white">Sửa mốc thời gian</span>
+        <button id="closeDateModalBtn" type="button" class="text-slate-400 hover:text-white px-2">✕</button>
+      </div>
+      <input id="editDateInput" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+      <div class="flex flex-wrap gap-1.5">
+        <button id="dateModalNowBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40">Giờ thực tế Hôm nay</button>
+        <button id="dateModalYesterdayBtn" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">20:29 Hôm qua</button>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="deleteDateBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-xs font-semibold">Xóa mốc</button>
+        <button id="saveDateEditBtn" type="button" class="flex-1 py-2 rounded-xl zalo-header-gradient text-white text-xs font-semibold">Lưu mốc ngày</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: XÁC NHẬN XÓA TOÀN BỘ
+       ========================================================= -->
+  <div id="clearConfirmModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xs p-5 space-y-4 shadow-2xl">
+      <h3 class="text-sm font-semibold text-white">Xóa toàn bộ tin nhắn?</h3>
+      <p class="text-xs text-slate-400">Hành động này sẽ làm trống toàn bộ cuộc trò chuyện hiện tại.</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelClearBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-medium">Hủy</button>
+        <button id="confirmClearBtn" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold">Xóa sạch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 4: HƯỚNG DẪN FULL MÀN HÌNH 100% TRÊN IPHONE (PWA)
+       ========================================================= -->
+  <div id="iosFsModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white">Cách Full màn hình 100% trên iPhone</h3>
+        <button id="closeIosFsModalBtn" type="button" class="text-slate-400 hover:text-white px-2">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Apple khóa tính năng tự ẩn thanh địa chỉ trong trình duyệt Safari/Chrome trên iPhone. Để <strong class="text-blue-300">mất hoàn toàn thanh địa chỉ web &amp; thanh công cụ dưới</strong> như đang mở app Zalo thật, làm đúng 3 bước:
+      </p>
+      <ol class="space-y-2.5 text-xs text-slate-200">
+        <li class="flex gap-2.5 items-start">
+          <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center flex-none text-[11px]">1</span>
+          <span>Mở trang web này bằng <strong>Safari</strong>.</span>
+        </li>
+        <li class="flex gap-2.5 items-start">
+          <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center flex-none text-[11px]">2</span>
+          <span>Bấm biểu tượng <strong>Chia sẻ (↑)</strong> → chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong> → bấm <strong>Thêm</strong>.</span>
+        </li>
+        <li class="flex gap-2.5 items-start">
+          <span class="w-5 h-5 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center flex-none text-[11px]">3</span>
+          <span>Mở biểu tượng <strong>Zalo</strong> ngoài màn hình chính iPhone để chạy <strong>tràn viền 100%</strong>!</span>
+        </li>
+      </ol>
+      <div class="flex gap-2 pt-1">
+        <button id="copyPageUrlBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 text-xs font-semibold border border-slate-700 transition">
+          Sao chép link để mở Safari
+        </button>
+        <button id="okIosFsModalBtn" type="button" class="px-4 py-2.5 rounded-xl zalo-header-gradient text-white text-xs font-semibold">
+          Đã hiểu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 5: ĐỔI ẢNH ĐẠI DIỆN ĐỐI PHƯƠNG NHANH (CHẠM AVATAR TRONG CHAT)
+       ========================================================= -->
+  <div id="avatarModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-4 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <span class="text-sm font-semibold text-white">Ảnh đại diện đối phương</span>
+        <button id="closeAvatarModalBtn" type="button" class="text-slate-400 hover:text-white text-sm px-2">✕</button>
+      </div>
+
+      <div class="flex flex-col items-center gap-3 py-1">
+        <img id="modalAvatarPreview" src="" alt="Preview" class="w-20 h-20 rounded-full object-cover border-2 border-[#0084FF] shadow-lg bg-slate-800" />
+        <label class="w-full text-center py-2.5 px-4 rounded-xl zalo-header-gradient hover:brightness-110 text-white text-xs font-semibold cursor-pointer shadow transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span>Chọn ảnh đại diện từ thư viện máy</span>
+          <input id="modalAvatarUpload" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-[11px] text-slate-400 block">Hoặc dán link ảnh trực tiếp (URL)</label>
+        <div class="flex gap-2">
+          <input id="modalAvatarUrlInput" type="url" placeholder="https://example.com/avatar.jpg" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 min-w-0" />
+          <button id="modalApplyAvatarUrlBtn" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition flex-none">Áp dụng</button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-[11px] text-slate-400">Hoặc chọn avatar mẫu có sẵn:</div>
+        <div id="modalAvatarPresets" class="flex items-center gap-2 flex-wrap"></div>
+      </div>
+
+      <div class="flex gap-2 pt-1 border-t border-slate-800">
+        <button id="modalCyclePosBtn" type="button" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-blue-300 text-xs font-medium transition">Căn ảnh: Giữa</button>
+        <button id="modalResetAvatarBtn" type="button" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Về mặc định</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST THÔNG BÁO -->
+  <div id="toastHost" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-none"></div>
+
+  <!-- =========================================================
+       JAVASCRIPT LOGIC
+       ========================================================= -->
+  <script>
+    (() => {
+      const STORAGE_KEY = 'zalo_ios_sim_v2';
+
+      // Phát hiện thiết bị iPhone / chế độ App Standalone
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isStandalone = window.navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches;
+      const isMobileReal = window.innerWidth <= 640 || isIOS;
+
+      if (isStandalone) document.body.classList.add('is-standalone');
+      if (isMobileReal) document.body.classList.add('is-mobile-real');
+
+      // Tự động tạo icon Zalo PNG 180x180 + Web Manifest cho chế độ Thêm vào MH chính
+      (function setupPwaAssets() {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          const grad = ctx.createLinearGradient(0, 0, 180, 180);
+          grad.addColorStop(0, '#0084FF');
+          grad.addColorStop(1, '#0068FF');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 180, 180);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = 'bold 62px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Zalo', 90, 94);
+          const pngIcon = canvas.toDataURL('image/png');
+          const touchLink = document.getElementById('appleTouchIcon');
+          if (touchLink) touchLink.href = pngIcon;
+
+          const manifest = {
+            name: 'Zalo',
+            short_name: 'Zalo',
+            start_url: window.location.href,
+            display: 'standalone',
+            background_color: '#0084FF',
+            theme_color: '#0084FF',
+            icons: [{ src: pngIcon, sizes: '180x180', type: 'image/png' }],
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestLink = document.getElementById('webManifest');
+          if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+        } catch (e) {}
+      })();
+
+      // Tạo Avatar SVG chữ cái viết tắt
+      function makeAvatarSvg(initials, bg1, bg2) {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
+          <rect width="160" height="160" fill="url(#g)"/>
+          <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="-apple-system,sans-serif" font-size="56" font-weight="600">${initials}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      }
+
+      // Avatar bóng người mặc định giống Zalo khi người dùng không đặt ảnh
+      const AVATAR_ZALO_DEFAULT = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+          <rect width="160" height="160" fill="#CBD5E1"/>
+          <circle cx="80" cy="60" r="28" fill="#FFFFFF"/>
+          <path d="M28 148c0-28 23-48 52-48s52 20 52 48" fill="#FFFFFF"/>
+        </svg>`
+      );
+
+      const AVATAR_MOM = makeAvatarSvg('Mẹ', '#f472b6', '#db2777');
+      const AVATAR_FRIEND = makeAvatarSvg('MT', '#38bdf8', '#2563eb');
+
+      // Danh sách avatar mẫu chọn nhanh
+      const PRESET_AVATARS = [
+        { label: 'Mặc định Zalo', url: AVATAR_ZALO_DEFAULT },
+        { label: 'Mẹ', url: AVATAR_MOM },
+        { label: 'MT', url: AVATAR_FRIEND },
+        { label: 'Xanh lá', url: makeAvatarSvg('A', '#34d399', '#059669') },
+        { label: 'Cam', url: makeAvatarSvg('B', '#fb923c', '#ea580c') },
+        { label: 'Tím', url: makeAvatarSvg('C', '#a78bfa', '#7c3aed') },
+      ];
+
+      // Lưu âm thanh thực ghi trong phiên (Map id -> ObjectURL/DataURL) tránh đầy localStorage
+      const voiceAudioCache = new Map();
+
+      function getCurrentHHMM() {
+        const d = new Date();
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      // Định dạng giây sang MM:SS (VD: 6 -> "00:06")
+      function formatVoiceTime(totalSeconds) {
+        const s = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+        const mm = String(Math.floor(s / 60)).padStart(2, '0');
+        const ss = String(s % 60).padStart(2, '0');
+        return `${mm}:${ss}`;
+      }
+
+      // Tạo mảng 28 thanh sóng âm tự nhiên cho tin nhắn thoại
+      function generateVoicePeaks(count = 28, seed = 1) {
+        const peaks = [];
+        let x = (seed % 997) + 13;
+        for (let i = 0; i < count; i++) {
+          x = (x * 16807) % 2147483647;
+          const rand = (x % 1000) / 1000;
+          // Tạo hình dáng sóng âm tự nhiên: thấp dần hai đầu, nhấp nhô ở giữa
+          const envelope = 0.35 + 0.65 * Math.sin(((i + 1) / (count + 1)) * Math.PI);
+          const val = Math.max(0.14, Math.min(1, (0.2 + rand * 0.85) * envelope));
+          peaks.push(Number(val.toFixed(2)));
+        }
+        return peaks;
+      }
+
+      // Nén ảnh tải lên về tối đa 256x256 để lưu localStorage mượt mà
+      function compressImageFile(file, maxSize = 256) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Không thể đọc tệp ảnh'));
+          reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => resolve(ev.target.result);
+            img.onload = () => {
+              try {
+                const canvas = document.createElement('canvas');
+                let w = img.naturalWidth || img.width;
+                let h = img.naturalHeight || img.height;
+                if (w > maxSize || h > maxSize) {
+                  if (w >= h) {
+                    h = Math.round((h * maxSize) / w);
+                    w = maxSize;
+                  } else {
+                    w = Math.round((w * maxSize) / h);
+                    h = maxSize;
+                  }
+                }
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', 0.88));
+              } catch (err) {
+                resolve(ev.target.result);
+              }
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // MẪU 1: KÝ ỨC NGÀY XƯA (2018 -> HÔM NAY)
+      function getOldMemoriesTemplate() {
+        const nowTime = getCurrentHHMM();
+        return {
+          contactName: 'Minh Thư',
+          contactStatus: 'Truy cập 15 phút trước',
+          avatarUrl: AVATAR_FRIEND,
+          deliveryStatus: 'Đã nhận',
+          items: [
+            { id: 101, type: 'date', text: '14/02/2018' },
+            { id: 102, type: 'text', sender: 'them', text: 'Ê về tới nhà chưa đó? Nay mưa lạnh ghê', time: '21:14', reaction: '' },
+            { id: 103, type: 'text', sender: 'me', text: 'Mới dắt xe vô nhà nè, ướt hết đôi giày luôn 😅', time: '21:16', reaction: '' },
+            { id: 104, type: 'text', sender: 'them', text: 'Đã bảo mặc áo mưa vô rồi mà cứ lì. Đi tắm nước ấm liền đi kẻo cảm á', time: '21:17', reaction: '♡' },
+            { id: 105, type: 'text', sender: 'me', text: 'Biết rồi bà cụ non ơi. Bữa nào rảnh đi quán trà sữa cũ nữa nha', time: '21:19', reaction: '' },
+
+            { id: 106, type: 'date', text: '20/10/2019' },
+            { id: 107, type: 'text', sender: 'me', text: 'Chúc mừng 20/10 nha cô bạn cùng bàn năm nào 🌷', time: '08:02', reaction: '' },
+            { id: 108, type: 'text', sender: 'them', text: 'Trời ơi nhớ luôn hả, cảm ơn nhiều nhaaa 🥰', time: '08:15', reaction: '' },
+            { id: 109, type: 'text', sender: 'them', text: 'Tối nay đi ăn lẩu với tụi lớp cũ không nè?', time: '08:16', reaction: '♡' },
+
+            { id: 110, type: 'date', text: '05/06/2021' },
+            { id: 111, type: 'text', sender: 'them', text: 'Sài Gòn nay giãn cách vắng tanh luôn, nhìn ra ban công buồn ghê', time: '16:40', reaction: '' },
+            { id: 112, type: 'text', sender: 'me', text: 'Ráng giữ sức khỏe nha. Hết dịch nhất định phải đi làm một chầu ốc bù lại', time: '16:44', reaction: '' },
+            { id: 113, type: 'missed_call', sender: 'them', time: '23:12' },
+
+            { id: 114, type: 'date', text: '31/12/2023' },
+            { id: 115, type: 'text', sender: 'them', text: 'Chúc ông năm mới thật bình an, công việc thuận lợi nhé 🎆', time: '23:58', reaction: '♡' },
+            { id: 116, type: 'text', sender: 'me', text: 'Happy New Year! Bà cũng vậy nha', time: '00:01', reaction: '' },
+
+            { id: 117, type: 'date', text: `${nowTime} Hôm nay` },
+            { id: 118, type: 'text', sender: 'me', text: 'Alo, dạo này khỏe không?', time: nowTime, reaction: '' },
+          ],
+        };
+      }
+
+      // MẪU 2: GIA ĐÌNH / MẸ (Có sẵn 1 tin nhắn ghi âm mẫu)
+      function getMomTemplate() {
+        const nowTime = getCurrentHHMM();
+        return {
+          contactName: 'Mẹ',
+          contactStatus: 'Truy cập 20 phút trước',
+          avatarUrl: AVATAR_MOM,
+          deliveryStatus: 'Đã nhận',
+          items: [
+            { id: 201, type: 'date', text: '09:39 Hôm qua' },
+            { id: 202, type: 'text', sender: 'me', text: 'Bị lỏng camera rồi', time: '', reaction: '' },
+            { id: 203, type: 'date', text: '16:12 Hôm qua' },
+            { id: 204, type: 'missed_call', sender: 'them', time: '' },
+            { id: 205, type: 'missed_call', sender: 'them', time: '16:21' },
+            { id: 206, type: 'text', sender: 'me', text: 'Con đang trên xe về', time: '16:32', reaction: '' },
+            { id: 207, type: 'text', sender: 'them', text: 'Cái may me bi gi nua roi dt số noi chuyện kg nge gi het', time: '16:33', reaction: '' },
+            { id: 208, type: 'date', text: '20:29 Hôm qua' },
+            { id: 209, type: 'text', sender: 'them', text: 'Khoản may giờ con ve toi', time: '', reaction: '' },
+            { id: 210, type: 'text', sender: 'them', text: 'Nếu khuya quá thi vo khách san ngu sag rồi ve nha con', time: '20:30', reaction: '♡' },
+            { id: 211, type: 'date', text: `${nowTime} Hôm nay` },
+            {
+              id: 212,
+              type: 'voice',
+              sender: 'me',
+              duration: 6,
+              time: nowTime,
+              peaks: generateVoicePeaks(28, 212),
+              transcript: 'Alo mẹ ơi, con đang trên đường về rồi nè.',
+              showTranscript: false,
+              reaction: '',
+            },
+          ],
+        };
+      }
+
+      // TRẠNG THÁI CHÍNH
+      let state = {
+        ...getMomTemplate(),
+        showStatus: true,
+        isTyping: true,
+        activeInputSender: 'me',
+        virtualKeyboard: false,
+        fsMode: 'stretch',
+        avatarDisplayMode: 'first', // 'first' | 'all' | 'none'
+        showHeaderAvatar: false,
+        avatarPosition: 'center',   // 'center' | 'top' | 'bottom'
+      };
+
+      // Tải từ localStorage nếu có
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.items)) {
+            state = { ...state, ...parsed };
+          }
+        }
+      } catch (e) {}
+
+      function saveState() {
+        try {
+          // Loại bỏ audioData quá nặng nếu vượt quota, vẫn giữ nguyên metadata sóng âm & thời lượng
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          try {
+            const stripped = {
+              ...state,
+              items: state.items.map((it) => {
+                if (it.type === 'voice' && it.audioData) {
+                  const { audioData, ...rest } = it;
+                  return rest;
+                }
+                return it;
+              }),
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(stripped));
+          } catch (err) {
+            showToast('Bộ nhớ đệm trình duyệt đã đầy, vui lòng xóa bớt dữ liệu cũ');
+          }
+        }
+      }
+
+      // ==========================================
+      // DOM ELEMENTS
+      // ==========================================
+      const phoneShell = document.getElementById('phoneShell');
+      const headerAvatar = document.getElementById('headerAvatar');
+      const headerName = document.getElementById('headerName');
+      const headerStatus = document.getElementById('headerStatus');
+      const chatScrollArea = document.getElementById('chatScrollArea');
+      const typingDock = document.getElementById('typingDock');
+      const chatInput = document.getElementById('chatInput');
+      const inputRightIcons = document.getElementById('inputRightIcons');
+      const sendBtn = document.getElementById('sendBtn');
+      const iosVirtualKeyboard = document.getElementById('iosVirtualKeyboard');
+      const controlPanel = document.getElementById('controlPanel');
+      const drawerBackdrop = document.getElementById('drawerBackdrop');
+
+      // Voice DOM
+      const micTriggerBtn = document.getElementById('micTriggerBtn');
+      const micIconOutline = document.getElementById('micIconOutline');
+      const micIconFilled = document.getElementById('micIconFilled');
+      const voiceIdleDock = document.getElementById('voiceIdleDock');
+      const voiceIdleHint = document.getElementById('voiceIdleHint');
+      const voiceRecordBtn = document.getElementById('voiceRecordBtn');
+      const voiceRecordingOverlay = document.getElementById('voiceRecordingOverlay');
+      const liveWaveformContainer = document.getElementById('liveWaveformContainer');
+      const liveRecordTimer = document.getElementById('liveRecordTimer');
+      const liveSpeechPreview = document.getElementById('liveSpeechPreview');
+      const voiceRecordingHint = document.getElementById('voiceRecordingHint');
+      const voiceCancelBtn = document.getElementById('voiceCancelBtn');
+      const voiceLockBtn = document.getElementById('voiceLockBtn');
+      const voiceCenterActionBtn = document.getElementById('voiceCenterActionBtn');
+      const voiceCenterMicIcon = document.getElementById('voiceCenterMicIcon');
+      const voiceCenterSendIcon = document.getElementById('voiceCenterSendIcon');
+
+      // Tự căn chiều cao mượt khi mở bàn phím thật trên iPhone
+      if (window.visualViewport && isMobileReal) {
+        const syncViewportHeight = () => {
+          const vv = window.visualViewport;
+          if (vv.height >= window.innerHeight - 80) {
+            phoneShell.style.height = '';
+            phoneShell.style.top = '';
+          } else {
+            phoneShell.style.height = vv.height + 'px';
+            phoneShell.style.top = vv.offsetTop + 'px';
+          }
+        };
+        window.visualViewport.addEventListener('resize', syncViewportHeight);
+        window.visualViewport.addEventListener('scroll', syncViewportHeight);
+      }
+
+      // ==========================================
+      // TIỆN ÍCH
+      // ==========================================
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const host = document.getElementById('toastHost');
+        host.innerHTML = `<div class="toast-pill bg-slate-900/95 text-white text-xs font-medium px-4 py-2 rounded-full border border-slate-700 shadow-2xl whitespace-nowrap">${escapeHtml(msg)}</div>`;
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { host.innerHTML = ''; }, 2400);
+      }
+
+      function getAvatarPosLabel(pos) {
+        if (pos === 'top') return 'Căn ảnh: Trên';
+        if (pos === 'bottom') return 'Căn ảnh: Dưới';
+        return 'Căn ảnh: Giữa';
+      }
+
+      function getObjectPositionClass() {
+        if (state.avatarPosition === 'top') return 'object-top';
+        if (state.avatarPosition === 'bottom') return 'object-bottom';
+        return 'object-center';
+      }
+
+      // Cập nhật ảnh đại diện đối phương đồng bộ toàn app
+      function updateOpponentAvatar(newUrl, toastMsg) {
+        state.avatarUrl = newUrl || AVATAR_ZALO_DEFAULT;
+        saveState();
+        renderHeaderAndChrome();
+        renderMessages();
+        syncPanelInputs();
+        if (toastMsg) showToast(toastMsg);
+      }
+
+      async function handleAvatarFileSelection(fileInput) {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+          showToast('Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP...)');
+          fileInput.value = '';
+          return;
+        }
+        try {
+          const dataUrl = await compressImageFile(file, 256);
+          updateOpponentAvatar(dataUrl, 'Đã cập nhật ảnh đại diện đối phương!');
+        } catch (err) {
+          showToast('Không đọc được ảnh này, vui lòng thử ảnh khác');
+        } finally {
+          fileInput.value = '';
+        }
+      }
+
+      // ==========================================
+      // HỆ THỐNG PHÁT LẠI TIN NHẮN THOẠI (VOICE PLAYER)
+      // ==========================================
+      const voicePlayer = {
+        activeId: null,
+        audio: null,
+        isPlaying: false,
+        progress: 0, // 0 -> 1
+        simStartTime: 0,
+        simOffset: 0,
+        duration: 6,
+        rafId: null,
+      };
+
+      function stopVoicePlayback(resetProgress = true) {
+        if (voicePlayer.rafId) {
+          cancelAnimationFrame(voicePlayer.rafId);
+          voicePlayer.rafId = null;
+        }
+        if (voicePlayer.audio) {
+          try {
+            voicePlayer.audio.pause();
+            voicePlayer.audio.currentTime = 0;
+          } catch (e) {}
+          voicePlayer.audio = null;
+        }
+        const prevId = voicePlayer.activeId;
+        voicePlayer.isPlaying = false;
+        if (resetProgress) {
+          voicePlayer.activeId = null;
+          voicePlayer.progress = 0;
+        }
+        if (prevId !== null) updateVoiceBubbleDOM(prevId, 0, false);
+      }
+
+      function updateVoiceBubbleDOM(msgId, progressRatio, isPlaying) {
+        const bubble = chatScrollArea.querySelector(`.voice-msg-bubble[data-msgid="${msgId}"]`);
+        if (!bubble) return;
+
+        const item = state.items.find((x) => x.id === msgId);
+        if (!item) return;
+
+        const playIcon = bubble.querySelector('.voice-play-icon');
+        const pauseIcon = bubble.querySelector('.voice-pause-icon');
+        if (playIcon && pauseIcon) {
+          playIcon.classList.toggle('hidden', isPlaying);
+          pauseIcon.classList.toggle('hidden', !isPlaying);
+        }
+
+        const clamped = Math.max(0, Math.min(1, progressRatio));
+        const scrubber = bubble.querySelector('.voice-scrubber');
+        if (scrubber) {
+          scrubber.style.left = `${clamped * 100}%`;
+        }
+
+        const bars = bubble.querySelectorAll('.voice-bar');
+        const activeCount = Math.floor(clamped * bars.length);
+        const isMe = item.sender === 'me';
+        const playedColor = '#0068FF';
+        const unplayedColor = isMe ? '#95C1DE' : '#CBD5E1';
+        bars.forEach((bar, idx) => {
+          bar.style.backgroundColor = idx < activeCount ? playedColor : unplayedColor;
+        });
+
+        const timerEl = bubble.querySelector('.voice-duration-text');
+        if (timerEl) {
+          const totalDur = Math.max(1, Number(item.duration) || 1);
+          const displaySec = isPlaying ? Math.min(totalDur, Math.ceil(clamped * totalDur)) : totalDur;
+          timerEl.textContent = formatVoiceTime(displaySec);
+        }
+      }
+
+      function voicePlaybackLoop() {
+        if (!voicePlayer.isPlaying || voicePlayer.activeId === null) return;
+
+        let ratio = 0;
+        if (voicePlayer.audio && isFinite(voicePlayer.audio.duration) && voicePlayer.audio.duration > 0) {
+          ratio = voicePlayer.audio.currentTime / voicePlayer.audio.duration;
+          if (voicePlayer.audio.ended || ratio >= 1) {
+            stopVoicePlayback(true);
+            return;
+          }
+        } else {
+          // Chế độ phát giả lập mượt mà cho tin nhắn mẫu / không có audio thực
+          const elapsed = (performance.now() - voicePlayer.simStartTime) / 1000 + voicePlayer.simOffset;
+          ratio = elapsed / Math.max(1, voicePlayer.duration);
+          if (ratio >= 1) {
+            stopVoicePlayback(true);
+            return;
+          }
+        }
+
+        voicePlayer.progress = ratio;
+        updateVoiceBubbleDOM(voicePlayer.activeId, ratio, true);
+        voicePlayer.rafId = requestAnimationFrame(voicePlaybackLoop);
+      }
+
+      function toggleVoicePlay(msgId, seekRatio = null) {
+        const item = state.items.find((x) => x.id === msgId && x.type === 'voice');
+        if (!item || item.recalled) return;
+
+        // Nếu đang phát đúng tin này và không phải seek -> tạm dừng
+        if (voicePlayer.activeId === msgId && voicePlayer.isPlaying && seekRatio === null) {
+          stopVoicePlayback(true);
+          return;
+        }
+
+        // Dừng tin nhắn khác đang phát
+        stopVoicePlayback(true);
+
+        voicePlayer.activeId = msgId;
+        voicePlayer.duration = Math.max(1, Number(item.duration) || 1);
+        voicePlayer.progress = seekRatio !== null ? Math.max(0, Math.min(0.98, seekRatio)) : 0;
+        voicePlayer.isPlaying = true;
+
+        const audioSrc = voiceAudioCache.get(msgId) || item.audioData || null;
+        if (audioSrc) {
+          try {
+            const audio = new Audio(audioSrc);
+            voicePlayer.audio = audio;
+            audio.addEventListener('loadedmetadata', () => {
+              if (seekRatio !== null && isFinite(audio.duration)) {
+                audio.currentTime = seekRatio * audio.duration;
+              }
+            });
+            audio.addEventListener('ended', () => stopVoicePlayback(true));
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch(() => {
+                // Nếu trình duyệt chặn audio thực, tự fallback sang animation mượt
+                voicePlayer.audio = null;
+                voicePlayer.simStartTime = performance.now();
+                voicePlayer.simOffset = voicePlayer.progress * voicePlayer.duration;
+              });
+            }
+          } catch (e) {
+            voicePlayer.audio = null;
+          }
+        }
+
+        if (!voicePlayer.audio) {
+          voicePlayer.simStartTime = performance.now();
+          voicePlayer.simOffset = voicePlayer.progress * voicePlayer.duration;
+        }
+
+        updateVoiceBubbleDOM(msgId, voicePlayer.progress, true);
+        voicePlayer.rafId = requestAnimationFrame(voicePlaybackLoop);
+      }
+
+      // ==========================================
+      // HỆ THỐNG GHI ÂM CHUẨN ZALO iOS
+      // (Bấm giữ để ghi & thả gửi / Vuốt trái hủy / Vuốt phải rảnh tay / Bấm 1 chạm)
+      // ==========================================
+      const LIVE_BAR_COUNT = 28;
+      let isVoiceDockOpen = false;
+      let voiceSendMode = 'audio'; // 'audio' | 'text'
+
+      const recorderState = {
+        isRecording: false,
+        isLocked: false,
+        isCancelZone: false,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        startTimeMs: 0,
+        durationSec: 0,
+        timerInterval: null,
+        waveRaf: null,
+        mediaStream: null,
+        mediaRecorder: null,
+        audioChunks: [],
+        audioCtx: null,
+        analyser: null,
+        collectedPeaks: [],
+        speechRec: null,
+        speechTranscript: '',
+        realMicActive: false,
+      };
+
+      // Khởi tạo 28 thanh sóng âm trong sheet đang ghi âm
+      (function initLiveWaveBars() {
+        let barsHtml = '';
+        for (let i = 0; i < LIVE_BAR_COUNT; i++) {
+          barsHtml += `<span class="live-wave-bar" style="height: 5px;"></span>`;
+        }
+        liveWaveformContainer.innerHTML = barsHtml;
+      })();
+
+      function setVoiceDockOpen(open) {
+        isVoiceDockOpen = open;
+        voiceIdleDock.classList.toggle('open', open);
+        micIconOutline.classList.toggle('hidden', open);
+        micIconFilled.classList.toggle('hidden', !open);
+        if (open) {
+          chatInput.blur();
+          iosVirtualKeyboard.classList.remove('open');
+          setTimeout(() => {
+            chatScrollArea.scrollTo({ top: chatScrollArea.scrollHeight, behavior: 'smooth' });
+          }, 220);
+        }
+      }
+
+      micTriggerBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setVoiceDockOpen(!isVoiceDockOpen);
+      });
+
+      // Chuyển tab "Gửi bản ghi âm" / "Gửi dạng văn bản"
+      document.querySelectorAll('.voice-mode-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          voiceSendMode = btn.dataset.voicemode;
+          document.querySelectorAll('.voice-mode-tab').forEach((b) => {
+            const active = b.dataset.voicemode === voiceSendMode;
+            b.className = active
+              ? 'voice-mode-tab px-5 py-[7px] rounded-full text-[13.5px] font-semibold bg-white text-[#111111] shadow-[0_1px_4px_rgba(0,0,0,0.08)] transition'
+              : 'voice-mode-tab px-5 py-[7px] rounded-full text-[13.5px] font-medium text-[#767A7F] transition';
+          });
+          voiceIdleHint.textContent = voiceSendMode === 'audio'
+            ? 'Bấm hoặc bấm giữ để ghi âm'
+            : 'Bấm hoặc bấm giữ để nói thành văn bản';
+        });
+      });
+
+      function updateRecordingHintUI() {
+        if (recorderState.isCancelZone) {
+          voiceRecordingHint.innerHTML = `<div class="text-rose-500 font-medium">Thả tay để hủy</div><div class="text-slate-400 text-[13px]">Bản ghi âm sẽ không được gửi</div>`;
+          voiceCancelBtn.classList.add('bg-rose-100', 'text-rose-600', 'scale-110');
+          voiceLockBtn.classList.remove('bg-blue-100', 'text-[#0068FF]', 'scale-110');
+        } else if (recorderState.isLocked) {
+          voiceRecordingHint.innerHTML = voiceSendMode === 'audio'
+            ? `<div>Đang ghi âm chế độ rảnh tay</div><div class="text-[#767A7F] text-[13.5px]">Bấm nút xanh để gửi ngay</div>`
+            : `<div>Đang nhận diện giọng nói...</div><div class="text-[#767A7F] text-[13.5px]">Bấm nút xanh để gửi văn bản</div>`;
+          voiceCancelBtn.classList.remove('bg-rose-100', 'text-rose-600', 'scale-110');
+          voiceLockBtn.classList.add('bg-blue-100', 'text-[#0068FF]');
+          voiceCenterMicIcon.classList.add('hidden');
+          voiceCenterSendIcon.classList.remove('hidden');
+        } else {
+          voiceRecordingHint.innerHTML = `<div>Thả tay để gửi</div><div>Vuốt sang phải để bật chế độ rảnh tay</div>`;
+          voiceCancelBtn.classList.remove('bg-rose-100', 'text-rose-600', 'scale-110');
+          voiceLockBtn.classList.remove('bg-blue-100', 'text-[#0068FF]', 'scale-110');
+          voiceCenterMicIcon.classList.remove('hidden');
+          voiceCenterSendIcon.classList.add('hidden');
+        }
+      }
+
+      function animateLiveWaveform() {
+        if (!recorderState.isRecording) return;
+        const bars = liveWaveformContainer.querySelectorAll('.live-wave-bar');
+        const t = performance.now() / 160;
+
+        if (recorderState.analyser && recorderState.realMicActive) {
+          const data = new Uint8Array(recorderState.analyser.frequencyBinCount);
+          recorderState.analyser.getByteFrequencyData(data);
+          let avgEnergy = 0;
+          const step = Math.max(1, Math.floor(data.length / LIVE_BAR_COUNT));
+          bars.forEach((bar, idx) => {
+            const val = data[Math.min(data.length - 1, idx * step)] / 255;
+            avgEnergy += val;
+            const envelope = 0.45 + 0.55 * Math.sin(((idx + 1) / (LIVE_BAR_COUNT + 1)) * Math.PI);
+            const h = Math.max(4, Math.min(25, Math.round((4 + val * 22) * envelope)));
+            bar.style.height = `${h}px`;
+          });
+          avgEnergy /= LIVE_BAR_COUNT;
+          if (recorderState.collectedPeaks.length < 180) {
+            recorderState.collectedPeaks.push(Math.max(0.16, Math.min(1, avgEnergy * 1.9 + 0.15)));
+          }
+        } else {
+          // Sóng âm mô phỏng chân thực nếu không có mic / bị chặn quyền mic
+          bars.forEach((bar, idx) => {
+            const wave = Math.abs(Math.sin(t + idx * 0.42) * Math.cos(t * 0.65 - idx * 0.25));
+            const envelope = 0.4 + 0.6 * Math.sin(((idx + 1) / (LIVE_BAR_COUNT + 1)) * Math.PI);
+            const h = Math.max(4, Math.min(24, Math.round((5 + wave * 20) * envelope)));
+            bar.style.height = `${h}px`;
+          });
+          if (recorderState.collectedPeaks.length < 180) {
+            const sample = 0.22 + 0.72 * Math.abs(Math.sin(t * 0.9));
+            recorderState.collectedPeaks.push(Number(sample.toFixed(2)));
+          }
+        }
+
+        recorderState.waveRaf = requestAnimationFrame(animateLiveWaveform);
+      }
+
+      // Chuẩn hóa mảng biên độ thu được thành đúng 28 thanh cho bong bóng tin nhắn
+      function normalizePeaks(rawPeaks, targetLen = 28) {
+        if (!rawPeaks || rawPeaks.length < 4) {
+          return generateVoicePeaks(targetLen, Date.now());
+        }
+        const out = [];
+        for (let i = 0; i < targetLen; i++) {
+          const idx = Math.min(rawPeaks.length - 1, Math.floor((i / targetLen) * rawPeaks.length));
+          const v = rawPeaks[idx];
+          out.push(Number(Math.max(0.16, Math.min(1, v)).toFixed(2)));
+        }
+        return out;
+      }
+
+      async function startVoiceRecording(e) {
+        if (recorderState.isRecording) return;
+
+        // Dừng phát tin nhắn thoại cũ nếu đang phát
+        stopVoicePlayback(true);
+
+        recorderState.isRecording = true;
+        recorderState.isLocked = false;
+        recorderState.isCancelZone = false;
+        recorderState.pointerId = e.pointerId;
+        recorderState.startX = e.clientX;
+        recorderState.startY = e.clientY;
+        recorderState.startTimeMs = performance.now();
+        recorderState.durationSec = 0;
+        recorderState.audioChunks = [];
+        recorderState.collectedPeaks = [];
+        recorderState.speechTranscript = '';
+        recorderState.realMicActive = false;
+
+        liveRecordTimer.textContent = '00:00';
+        liveSpeechPreview.textContent = '';
+        liveSpeechPreview.classList.add('hidden');
+        updateRecordingHintUI();
+        voiceRecordingOverlay.classList.add('open');
+
+        // Đếm thời gian ghi âm 00:00 -> 00:01 -> ...
+        clearInterval(recorderState.timerInterval);
+        recorderState.timerInterval = setInterval(() => {
+          recorderState.durationSec = Math.floor((performance.now() - recorderState.startTimeMs) / 1000);
+          liveRecordTimer.textContent = formatVoiceTime(recorderState.durationSec);
+        }, 200);
+
+        // Chạy sóng âm live
+        animateLiveWaveform();
+
+        // Thử kích hoạt nhận diện giọng nói tiếng Việt nếu đang chọn "Gửi dạng văn bản"
+        if (voiceSendMode === 'text') {
+          const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SpeechRec) {
+            try {
+              const rec = new SpeechRec();
+              rec.lang = 'vi-VN';
+              rec.continuous = true;
+              rec.interimResults = true;
+              rec.onresult = (ev) => {
+                let txt = '';
+                for (let i = 0; i < ev.results.length; i++) {
+                  txt += ev.results[i][0].transcript;
+                }
+                recorderState.speechTranscript = txt.trim();
+                if (recorderState.speechTranscript) {
+                  liveSpeechPreview.textContent = recorderState.speechTranscript;
+                  liveSpeechPreview.classList.remove('hidden');
+                }
+              };
+              rec.start();
+              recorderState.speechRec = rec;
+            } catch (err) {}
+          }
+        }
+
+        // Thử kết nối micro thật (tự động fallback mượt nếu bị chặn quyền hoặc không có micro)
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            // Kiểm tra lỡ người dùng đã thả tay trước khi cấp quyền mic
+            if (!recorderState.isRecording) {
+              stream.getTracks().forEach((tr) => tr.stop());
+              return;
+            }
+            recorderState.mediaStream = stream;
+            recorderState.realMicActive = true;
+
+            try {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              const ctx = new AudioCtx();
+              const src = ctx.createMediaStreamSource(stream);
+              const analyser = ctx.createAnalyser();
+              analyser.fftSize = 128;
+              src.connect(analyser);
+              recorderState.audioCtx = ctx;
+              recorderState.analyser = analyser;
+            } catch (err) {}
+
+            if (typeof MediaRecorder !== 'undefined') {
+              const mr = new MediaRecorder(stream);
+              mr.ondataavailable = (ev) => {
+                if (ev.data && ev.data.size > 0) recorderState.audioChunks.push(ev.data);
+              };
+              mr.start();
+              recorderState.mediaRecorder = mr;
+            }
+          } catch (err) {
+            // Không có micro hoặc người dùng từ chối quyền -> giữ chế độ mô phỏng mượt mà
+            recorderState.realMicActive = false;
+          }
+        }
+      }
+
+      function cleanupRecorderStreams() {
+        clearInterval(recorderState.timerInterval);
+        recorderState.timerInterval = null;
+
+        if (recorderState.waveRaf) {
+          cancelAnimationFrame(recorderState.waveRaf);
+          recorderState.waveRaf = null;
+        }
+        if (recorderState.speechRec) {
+          try { recorderState.speechRec.stop(); } catch (e) {}
+          recorderState.speechRec = null;
+        }
+        if (recorderState.audioCtx) {
+          try { recorderState.audioCtx.close(); } catch (e) {}
+          recorderState.audioCtx = null;
+          recorderState.analyser = null;
+        }
+        if (recorderState.mediaStream) {
+          recorderState.mediaStream.getTracks().forEach((tr) => tr.stop());
+          recorderState.mediaStream = null;
+        }
+      }
+
+      function finishVoiceRecording(shouldSend) {
+        if (!recorderState.isRecording) return;
+        recorderState.isRecording = false;
+        voiceRecordingOverlay.classList.remove('open');
+
+        const elapsedMs = performance.now() - recorderState.startTimeMs;
+        const finalSeconds = Math.max(1, Math.round(elapsedMs / 1000));
+        const peaks = normalizePeaks(recorderState.collectedPeaks, 28);
+        const transcript = recorderState.speechTranscript.trim();
+        const mr = recorderState.mediaRecorder;
+        recorderState.mediaRecorder = null;
+
+        if (!shouldSend) {
+          if (mr && mr.state !== 'inactive') {
+            try { mr.stop(); } catch (e) {}
+          }
+          cleanupRecorderStreams();
+          showToast('Đã hủy bản ghi âm');
+          return;
+        }
+
+        // Chế độ "Gửi dạng văn bản"
+        if (voiceSendMode === 'text') {
+          if (mr && mr.state !== 'inactive') {
+            try { mr.stop(); } catch (e) {}
+          }
+          cleanupRecorderStreams();
+          const finalText = transcript || 'Alo, nghe rõ không?';
+          state.items.push({
+            id: Date.now(),
+            type: 'text',
+            sender: state.activeInputSender,
+            text: finalText,
+            time: getCurrentHHMM(),
+            reaction: '',
+          });
+          if (state.activeInputSender === 'me') state.deliveryStatus = 'Đã nhận';
+          saveState();
+          renderMessages();
+          chatScrollArea.scrollTo({ top: chatScrollArea.scrollHeight, behavior: 'smooth' });
+          setVoiceDockOpen(false);
+          return;
+        }
+
+        // Chế độ "Gửi bản ghi âm"
+        const pushVoiceMessage = (audioUrl, base64Data) => {
+          const newId = Date.now();
+          if (audioUrl) voiceAudioCache.set(newId, audioUrl);
+          state.items.push({
+            id: newId,
+            type: 'voice',
+            sender: state.activeInputSender,
+            duration: finalSeconds,
+            time: getCurrentHHMM(),
+            peaks,
+            audioData: base64Data || null,
+            transcript: transcript || '',
+            showTranscript: false,
+            reaction: '',
+          });
+          if (state.activeInputSender === 'me') state.deliveryStatus = 'Đã nhận';
+          saveState();
+          renderMessages();
+          chatScrollArea.scrollTo({ top: chatScrollArea.scrollHeight, behavior: 'smooth' });
+          setVoiceDockOpen(false);
+        };
+
+        if (mr && mr.state !== 'inactive') {
+          mr.onstop = () => {
+            const chunks = recorderState.audioChunks.slice();
+            cleanupRecorderStreams();
+            if (chunks.length > 0) {
+              const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+              const objectUrl = URL.createObjectURL(blob);
+              // Nếu file nhỏ < 350KB thì chuyển DataURL để reload trang vẫn nghe lại được
+              if (blob.size < 350 * 1024) {
+                const reader = new FileReader();
+                reader.onloadend = () => pushVoiceMessage(objectUrl, reader.result);
+                reader.onerror = () => pushVoiceMessage(objectUrl, null);
+                reader.readAsDataURL(blob);
+              } else {
+                pushVoiceMessage(objectUrl, null);
+              }
+            } else {
+              pushVoiceMessage(null, null);
+            }
+          };
+          try {
+            mr.stop();
+          } catch (e) {
+            cleanupRecorderStreams();
+            pushVoiceMessage(null, null);
+          }
+        } else {
+          cleanupRecorderStreams();
+          pushVoiceMessage(null, null);
+        }
+      }
+
+      // Sự kiện Pointer cho nút Mic tròn xanh (hỗ trợ cả Chạm 1 lần & Bấm giữ + Vuốt trái/phải)
+      voiceRecordBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        startVoiceRecording(e);
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!recorderState.isRecording || recorderState.isLocked) return;
+        const dx = e.clientX - recorderState.startX;
+
+        // Vuốt sang phải > 52px -> Khóa chế độ rảnh tay
+        if (dx > 52) {
+          recorderState.isLocked = true;
+          recorderState.isCancelZone = false;
+          updateRecordingHintUI();
+          return;
+        }
+
+        // Vuốt sang trái < -48px -> Vùng hủy thùng rác
+        const inCancel = dx < -48;
+        if (inCancel !== recorderState.isCancelZone) {
+          recorderState.isCancelZone = inCancel;
+          updateRecordingHintUI();
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!recorderState.isRecording) return;
+        if (recorderState.isLocked) return; // Đang rảnh tay thì đợi người dùng bấm Gửi hoặc Hủy
+
+        const elapsed = performance.now() - recorderState.startTimeMs;
+        const dx = Math.abs(e.clientX - recorderState.startX);
+
+        if (recorderState.isCancelZone) {
+          finishVoiceRecording(false);
+          return;
+        }
+
+        // Nếu chạm nhanh < 280ms ("Bấm để ghi âm") -> Tự động bật chế độ rảnh tay!
+        if (elapsed < 280 && dx < 20) {
+          recorderState.isLocked = true;
+          updateRecordingHintUI();
+          return;
+        }
+
+        // Nếu bấm giữ lâu -> Thả tay để gửi ngay!
+        finishVoiceRecording(true);
+      });
+
+      // Các nút bấm trực tiếp trong Overlay đang ghi âm
+      voiceCancelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        finishVoiceRecording(false);
+      });
+
+      voiceLockBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!recorderState.isRecording) return;
+        recorderState.isLocked = true;
+        recorderState.isCancelZone = false;
+        updateRecordingHintUI();
+      });
+
+      voiceCenterActionBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!recorderState.isRecording) return;
+        finishVoiceRecording(true);
+      });
+
+      // ==========================================
+      // RENDER TOÀN BỘ GIAO DIỆN ZALO iOS
+      // ==========================================
+      function renderHeaderAndChrome() {
+        headerName.textContent = state.contactName || 'Người dùng Zalo';
+
+        const avatarSrc = state.avatarUrl || AVATAR_ZALO_DEFAULT;
+        headerAvatar.src = avatarSrc;
+        headerAvatar.classList.remove('object-center', 'object-top', 'object-bottom');
+        headerAvatar.classList.add(getObjectPositionClass());
+        headerAvatar.classList.toggle('hidden', !state.showHeaderAvatar);
+
+        const statusText = (state.contactStatus || '').trim();
+        const shouldShowStatus = state.showStatus !== false && statusText.length > 0;
+        headerStatus.textContent = statusText;
+        headerStatus.classList.toggle('hidden', !shouldShowStatus);
+
+        typingDock.classList.toggle('show', !!state.isTyping);
+        document.getElementById('toggleTypingSwitch').checked = !!state.isTyping;
+      }
+
+      function renderMessages() {
+        const items = state.items;
+        const avatarSrc = state.avatarUrl || AVATAR_ZALO_DEFAULT;
+        const posClass = getObjectPositionClass();
+        const displayMode = state.avatarDisplayMode || 'first';
+
+        // Tìm tin nhắn cuối cùng của mình để gắn nhãn "Đã nhận / Đã xem"
+        let lastMeIdx = -1;
+        for (let i = items.length - 1; i >= 0; i--) {
+          if (items[i].type !== 'date' && items[i].sender === 'me') {
+            lastMeIdx = i;
+            break;
+          }
+        }
+
+        let html = '';
+
+        items.forEach((item, idx) => {
+          // 1. MỐC NGÀY / GIỜ
+          if (item.type === 'date') {
+            html += `
+              <div class="flex justify-center py-2">
+                <button type="button" data-dateid="${item.id}" class="date-pill-btn px-3 py-[3px] rounded-[12px] text-[12px] font-medium text-white leading-[1.35] active:scale-95 transition" style="background: rgba(154, 165, 177, 0.72);">
+                  ${escapeHtml(item.text)}
+                </button>
+              </div>
+            `;
+            return;
+          }
+
+          const isMe = item.sender === 'me';
+          const prev = idx > 0 ? items[idx - 1] : null;
+          const isFirstInGroup = !prev || prev.type === 'date' || prev.sender !== item.sender;
+          const topSpace = isFirstInGroup ? 'mt-2' : 'mt-[3px]';
+          const shouldRenderAvatar = displayMode === 'all' || (displayMode === 'first' && isFirstInGroup);
+
+          const avatarColHtml = displayMode === 'none'
+            ? ''
+            : `<div class="w-[28px] flex-none">
+                ${shouldRenderAvatar ? `<img src="${escapeHtml(avatarSrc)}" alt="Avatar" title="Chạm để đổi ảnh đại diện" class="chat-avatar-trigger w-[28px] h-[28px] rounded-full object-cover ${posClass} shadow-sm bg-slate-200 cursor-pointer active:scale-90 transition" />` : ''}
+              </div>`;
+
+          // Nhãn trạng thái gửi/nhận/xem gắn dưới tin nhắn cuối cùng của mình
+          const buildStatusIndicator = () => {
+            if (!isMe || idx !== lastMeIdx) return '';
+            const isSeen = state.deliveryStatus === 'Đã xem';
+            return isSeen
+              ? `<button type="button" id="deliveryStatusPill" title="Chạm để đổi trạng thái (Đã gửi / Đã nhận / Đã xem)" class="mt-1.5 inline-flex items-center gap-1.5 active:opacity-80 transition">
+                  <img src="${escapeHtml(avatarSrc)}" alt="Đã xem" class="w-[16px] h-[16px] rounded-full object-cover ${posClass} border border-white shadow-sm bg-slate-200" />
+                </button>`
+              : `<button type="button" id="deliveryStatusPill" title="Chạm để đổi trạng thái (Đã gửi / Đã nhận / Đã xem)" class="mt-1.5 inline-flex items-center gap-1 px-2.5 py-[2px] rounded-full bg-[#B2BAC3] text-white text-[11px] font-medium active:opacity-80 transition">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                    <path d="M1.5 12.5l4 4L14 8"/>
+                    ${state.deliveryStatus === 'Đã nhận' ? '<path d="M9.5 12.5l4 4L22 8"/>' : ''}
+                  </svg>
+                  <span>${escapeHtml(state.deliveryStatus || 'Đã nhận')}</span>
+                </button>`;
+          };
+
+          // Reaction badge
+          let reactHtml = '';
+          if (item.reaction) {
+            const isOutlineHeart = item.reaction === '♡';
+            reactHtml = `
+              <div class="absolute -bottom-[11px] right-2 w-[24px] h-[24px] rounded-full bg-white border border-black/[0.06] shadow-[0_1px_3px_rgba(0,0,0,0.12)] flex items-center justify-center z-10">
+                ${isOutlineHeart
+                  ? `<svg class="w-3.5 h-3.5 text-[#75808E]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`
+                  : `<span class="text-[12px] leading-none">${item.reaction}</span>`}
+              </div>
+            `;
+          }
+
+          // 2. THẺ CUỘC GỌI NHỠ CHUẨN ZALO iOS
+          if (item.type === 'missed_call') {
+            html += `
+              <div class="flex items-start gap-2 ${topSpace}">
+                ${avatarColHtml}
+                <div class="flex flex-col items-start">
+                  <div data-msgid="${item.id}" class="msg-bubble cursor-pointer bg-white rounded-[12px] w-[215px] border border-black/[0.04] shadow-[0_1px_1px_rgba(0,0,0,0.03)] overflow-hidden active:brightness-95 transition">
+                    <div class="px-3.5 pt-2.5 pb-2">
+                      <div class="text-[15px] font-semibold text-[#E5483B] leading-snug">Bạn bị nhỡ</div>
+                      <div class="flex items-center gap-1.5 text-[13.5px] text-[#6B7280] mt-0.5">
+                        <svg class="w-3.5 h-3.5 flex-none" fill="currentColor" viewBox="0 0 24 24">
+                          <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/>
+                        </svg>
+                        <span>Cuộc gọi thoại</span>
+                      </div>
+                    </div>
+                    <div class="border-t border-[#EEEEEE] py-2 text-center text-[13.5px] font-semibold text-[#007AFF] tracking-wide">
+                      GỌI LẠI
+                    </div>
+                  </div>
+                  ${item.time ? `<span class="mt-1 px-2 py-[1.5px] rounded-full text-[10.5px] font-medium text-white" style="background: rgba(154,165,177,0.78);">${escapeHtml(item.time)}</span>` : ''}
+                </div>
+              </div>
+            `;
+            return;
+          }
+
+          // 3. TIN NHẮN THOẠI (VOICE MESSAGE CHUẨN ZALO iOS - ẢNH MẪU 3)
+          if (item.type === 'voice') {
+            const isRecalled = !!item.recalled;
+            if (isRecalled) {
+              const recallBubble = `
+                <div data-msgid="${item.id}" class="msg-bubble cursor-pointer relative max-w-[76%] rounded-[12px] px-3 py-[8.5px] ${isMe ? 'bg-[#D5F0FF] border border-[#BFE0F5]' : 'bg-white border border-black/[0.04] shadow-[0_1px_1px_rgba(0,0,0,0.03)]'} active:brightness-95 transition">
+                  <div class="text-[14.5px] italic text-slate-400">Tin nhắn đã được thu hồi</div>
+                </div>
+              `;
+              html += isMe
+                ? `<div class="flex flex-col items-end ${topSpace}">${recallBubble}${buildStatusIndicator()}</div>`
+                : `<div class="flex items-start gap-2 ${topSpace}">${avatarColHtml}${recallBubble}</div>`;
+              return;
+            }
+
+            const peaks = Array.isArray(item.peaks) && item.peaks.length ? item.peaks : generateVoicePeaks(28, item.id);
+            const isCurrentlyPlaying = voicePlayer.activeId === item.id && voicePlayer.isPlaying;
+            const currentRatio = isCurrentlyPlaying ? voicePlayer.progress : 0;
+            const playedBarsCount = Math.floor(currentRatio * peaks.length);
+            const unplayedColor = isMe ? '#95C1DE' : '#CBD5E1';
+
+            const barsHtml = peaks.map((p, bIdx) => {
+              const hPx = Math.max(3, Math.round(p * 22));
+              const col = bIdx < playedBarsCount ? '#0068FF' : unplayedColor;
+              return `<span class="voice-bar flex-1 max-w-[2.5px] rounded-full transition-colors duration-75" style="height:${hPx}px;background-color:${col};"></span>`;
+            }).join('');
+
+            const transcriptBoxHtml = item.showTranscript
+              ? `<div class="mt-2 pt-2 border-t ${isMe ? 'border-[#B4DAF2]' : 'border-slate-100'} text-[13.5px] leading-snug text-[#1E293B]">
+                  ${escapeHtml(item.transcript || 'Chưa có nội dung văn bản (chạm bong bóng để nhập nội dung chuyển giọng nói).')}
+                </div>`
+              : '';
+
+            const voiceBubbleHtml = `
+              <div data-msgid="${item.id}" class="msg-bubble voice-msg-bubble cursor-pointer relative w-[258px] max-w-[82%] rounded-[12px] px-3 py-[10px] ${isMe ? 'bg-[#D5F0FF] border border-[#BFE0F5]' : 'bg-white border border-black/[0.04] shadow-[0_1px_1px_rgba(0,0,0,0.03)]'} transition">
+                <div class="flex items-center gap-2.5">
+                  <!-- Nút Phát / Tạm dừng xanh Zalo -->
+                  <button type="button" data-voiceplay="${item.id}" aria-label="Phát ghi âm"
+                    class="voice-play-btn w-[38px] h-[38px] rounded-full bg-[#0068FF] hover:bg-[#005CE6] active:scale-90 text-white flex items-center justify-center flex-none shadow-sm transition">
+                    <svg class="voice-play-icon ${isCurrentlyPlaying ? 'hidden' : ''} w-[16px] h-[16px] translate-x-[1.5px]" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M5 3.868v16.264c0 1.244 1.367 2.004 2.426 1.348l13.09-8.132a1.57 1.57 0 0 0 0-2.696L7.426 2.52C6.367 1.864 5 2.624 5 3.868z"/>
+                    </svg>
+                    <svg class="voice-pause-icon ${isCurrentlyPlaying ? '' : 'hidden'} w-[15px] h-[15px]" fill="currentColor" viewBox="0 0 24 24">
+                      <rect x="6" y="4" width="4.2" height="16" rx="1.4"/>
+                      <rect x="13.8" y="4" width="4.2" height="16" rx="1.4"/>
+                    </svg>
+                  </button>
+
+                  <!-- Sóng âm + Thanh dọc chỉ báo vị trí + Thời lượng 00:06 -->
+                  <div class="flex-1 min-w-0 flex flex-col justify-center">
+                    <div data-voiceseek="${item.id}" class="voice-wave-track relative h-[26px] flex items-center justify-between gap-[2px] cursor-pointer">
+                      <!-- Thanh dọc chỉ vị trí phát giống ảnh mẫu 3 -->
+                      <span class="voice-scrubber absolute top-1/2 -translate-y-1/2 w-[2.5px] h-[24px] rounded-full bg-[#0068FF] z-10 pointer-events-none" style="left:${currentRatio * 100}%;"></span>
+                      ${barsHtml}
+                    </div>
+                    <div class="flex items-center justify-between mt-1">
+                      <span class="voice-duration-text text-[12px] font-medium tabular-nums leading-none ${isMe ? 'text-[#57748A]' : 'text-[#6B7280]'}">${formatVoiceTime(item.duration)}</span>
+                      ${item.time ? `<span class="text-[11px] leading-none ${isMe ? 'text-[#7B8C9D]' : 'text-[#8C96A3]'}">${escapeHtml(item.time)}</span>` : ''}
+                    </div>
+                  </div>
+
+                  <!-- Nút [A✦] Chuyển giọng nói thành văn bản giống ảnh mẫu 3 -->
+                  <button type="button" data-voicetranscript="${item.id}" title="Chuyển giọng nói thành văn bản"
+                    class="voice-transcript-btn w-[33px] h-[33px] rounded-[9px] flex items-center justify-center flex-none active:scale-90 transition ${isMe ? 'bg-[#BFE4FA] text-[#0068FF] hover:bg-[#AFDCFA]' : 'bg-[#EEF3F8] text-[#0068FF] hover:bg-[#E2EBF4]'}">
+                    <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                      <path d="M20 12.5v2a3 3 0 0 1-3 3H9.5L5.5 20.5v-3H5a2 2 0 0 1-2-2v-7a3 3 0 0 1 3-3h5.5"/>
+                      <path d="M8.5 14l2-5.2 2 5.2"/>
+                      <path d="M9.1 12.6h2.8"/>
+                      <path d="M17.5 3.5l.65 1.85L20 6l-1.85.65L17.5 8.5l-.65-1.85L15 6l1.85-.65z" fill="currentColor" stroke="none"/>
+                    </svg>
+                  </button>
+                </div>
+                ${transcriptBoxHtml}
+                ${reactHtml}
+              </div>
+            `;
+
+            if (isMe) {
+              html += `
+                <div class="flex flex-col items-end ${topSpace} ${item.reaction ? 'mb-3' : ''}">
+                  ${voiceBubbleHtml}
+                  ${buildStatusIndicator()}
+                </div>
+              `;
+            } else {
+              html += `
+                <div class="flex items-start gap-2 ${topSpace} ${item.reaction ? 'mb-3' : ''}">
+                  ${avatarColHtml}
+                  ${voiceBubbleHtml}
+                </div>
+              `;
+            }
+            return;
+          }
+
+          // 4. TIN NHẮN VĂN BẢN / ĐÃ THU HỒI
+          const isRecalled = !!item.recalled;
+          const textHtml = isRecalled
+            ? `<div class="text-[14.5px] italic text-slate-400">Tin nhắn đã được thu hồi</div>`
+            : `<div class="text-[15.5px] leading-[1.36] text-[#111111] whitespace-pre-wrap break-words">${escapeHtml(item.text)}</div>`;
+
+          const timeHtml = item.time
+            ? `<div class="text-[11px] ${isMe ? 'text-[#7B8C9D]' : 'text-[#8C96A3]'} mt-1 leading-none">${escapeHtml(item.time)}</div>`
+            : '';
+
+          if (isMe) {
+            html += `
+              <div class="flex flex-col items-end ${topSpace} ${item.reaction ? 'mb-3' : ''}">
+                <div data-msgid="${item.id}" class="msg-bubble cursor-pointer relative max-w-[76%] rounded-[12px] px-3 py-[8.5px] bg-[#D5F0FF] border border-[#BFE0F5] active:brightness-95 transition">
+                  ${textHtml}
+                  ${timeHtml}
+                  ${reactHtml}
+                </div>
+                ${buildStatusIndicator()}
+              </div>
+            `;
+          } else {
+            html += `
+              <div class="flex items-start gap-2 ${topSpace} ${item.reaction ? 'mb-3' : ''}">
+                ${avatarColHtml}
+                <div data-msgid="${item.id}" class="msg-bubble cursor-pointer relative max-w-[76%] rounded-[12px] px-3 py-[8.5px] bg-white border border-black/[0.04] shadow-[0_1px_1px_rgba(0,0,0,0.03)] active:brightness-95 transition">
+                  ${textHtml}
+                  ${timeHtml}
+                  ${reactHtml}
+                </div>
+              </div>
+            `;
+          }
+        });
+
+        chatScrollArea.innerHTML = html;
+
+        // Xử lý ảnh lỗi fallback về avatar mặc định Zalo
+        chatScrollArea.querySelectorAll('img').forEach((imgEl) => {
+          imgEl.addEventListener('error', () => {
+            if (imgEl.src !== AVATAR_ZALO_DEFAULT) imgEl.src = AVATAR_ZALO_DEFAULT;
+          });
+        });
+
+        // Chạm vào ảnh đại diện đối phương trong chat để mở nhanh bảng đổi ảnh
+        chatScrollArea.querySelectorAll('.chat-avatar-trigger').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (dragMoved) return;
+            openAvatarModal();
+          });
+        });
+
+        // Nút Phát / Tạm dừng trên bong bóng tin nhắn thoại
+        chatScrollArea.querySelectorAll('.voice-play-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (dragMoved) return;
+            toggleVoicePlay(Number(btn.dataset.voiceplay));
+          });
+        });
+
+        // Tua vị trí trực tiếp trên thanh sóng âm
+        chatScrollArea.querySelectorAll('.voice-wave-track').forEach((track) => {
+          track.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (dragMoved) return;
+            const rect = track.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            toggleVoicePlay(Number(track.dataset.voiceseek), ratio);
+          });
+        });
+
+        // Nút [A✦] Chuyển giọng nói thành văn bản
+        chatScrollArea.querySelectorAll('.voice-transcript-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (dragMoved) return;
+            const id = Number(btn.dataset.voicetranscript);
+            const item = state.items.find((x) => x.id === id);
+            if (!item) return;
+            item.showTranscript = !item.showTranscript;
+            saveState();
+            renderMessages();
+          });
+        });
+
+        // Gắn sự kiện click lên từng tin nhắn & mốc ngày
+        chatScrollArea.querySelectorAll('.msg-bubble').forEach((el) => {
+          el.addEventListener('click', () => {
+            if (dragMoved) return;
+            openMsgEditModal(Number(el.dataset.msgid));
+          });
+        });
+
+        chatScrollArea.querySelectorAll('.date-pill-btn').forEach((el) => {
+          el.addEventListener('click', () => {
+            if (dragMoved) return;
+            openDateEditModal(Number(el.dataset.dateid));
+          });
+        });
+
+        const deliveryPill = document.getElementById('deliveryStatusPill');
+        if (deliveryPill) {
+          deliveryPill.addEventListener('click', () => {
+            const cycle = ['Đã nhận', 'Đã xem', 'Đã gửi'];
+            const next = cycle[(cycle.indexOf(state.deliveryStatus) + 1) % cycle.length];
+            state.deliveryStatus = next;
+            saveState();
+            renderMessages();
+            showToast('Trạng thái tin nhắn: ' + next);
+          });
+        }
+      }
+
+      // Render các nút chọn avatar mẫu trong Tab 3 & Modal
+      function renderAvatarPresets() {
+        const containers = [
+          document.getElementById('avatarPresetGrid'),
+          document.getElementById('modalAvatarPresets'),
+        ];
+        containers.forEach((container) => {
+          if (!container) return;
+          container.innerHTML = PRESET_AVATARS.map((preset, idx) => `
+            <button type="button" data-preset-idx="${idx}" title="${escapeHtml(preset.label)}"
+              class="preset-avatar-btn w-9 h-9 rounded-full overflow-hidden border-2 ${state.avatarUrl === preset.url ? 'border-blue-400 scale-105' : 'border-slate-700 hover:border-slate-500'} transition">
+              <img src="${preset.url}" alt="${escapeHtml(preset.label)}" class="w-full h-full object-cover" />
+            </button>
+          `).join('');
+
+          container.querySelectorAll('.preset-avatar-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const preset = PRESET_AVATARS[Number(btn.dataset.presetIdx)];
+              if (preset) {
+                updateOpponentAvatar(preset.url, 'Đã chọn avatar: ' + preset.label);
+              }
+            });
+          });
+        });
+      }
+
+      function renderAll() {
+        renderHeaderAndChrome();
+        renderMessages();
+        syncPanelInputs();
+      }
+
+      // ==========================================
+      // MODAL ĐỔI ẢNH ĐẠI DIỆN NHANH
+      // ==========================================
+      const avatarModal = document.getElementById('avatarModal');
+
+      function openAvatarModal() {
+        syncPanelInputs();
+        document.getElementById('modalAvatarUrlInput').value =
+          state.avatarUrl && state.avatarUrl.startsWith('http') ? state.avatarUrl : '';
+        avatarModal.classList.remove('hidden');
+      }
+
+      function closeAvatarModal() {
+        avatarModal.classList.add('hidden');
+      }
+
+      document.getElementById('closeAvatarModalBtn').addEventListener('click', closeAvatarModal);
+      avatarModal.addEventListener('click', (e) => {
+        if (e.target === avatarModal) closeAvatarModal();
+      });
+
+      headerAvatar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openAvatarModal();
+      });
+      document.getElementById('openAvatarModalBtn').addEventListener('click', openAvatarModal);
+      document.getElementById('liveAvatarPreview').addEventListener('click', openAvatarModal);
+
+      document.getElementById('liveAvatarUpload').addEventListener('change', (e) => handleAvatarFileSelection(e.target));
+      document.getElementById('profileAvatarUpload').addEventListener('change', (e) => handleAvatarFileSelection(e.target));
+      document.getElementById('modalAvatarUpload').addEventListener('change', async (e) => {
+        await handleAvatarFileSelection(e.target);
+        closeAvatarModal();
+      });
+
+      function applyAvatarFromUrl(inputEl, shouldCloseModal) {
+        const url = inputEl.value.trim();
+        if (!url) {
+          showToast('Vui lòng nhập đường dẫn ảnh hợp lệ');
+          return;
+        }
+        updateOpponentAvatar(url, 'Đã áp dụng ảnh từ đường dẫn!');
+        if (shouldCloseModal) closeAvatarModal();
+      }
+
+      document.getElementById('applyAvatarUrlBtn').addEventListener('click', () => {
+        applyAvatarFromUrl(document.getElementById('profileAvatarUrlInput'), false);
+      });
+      document.getElementById('modalApplyAvatarUrlBtn').addEventListener('click', () => {
+        applyAvatarFromUrl(document.getElementById('modalAvatarUrlInput'), true);
+      });
+
+      document.getElementById('resetAvatarBtn').addEventListener('click', () => {
+        updateOpponentAvatar(AVATAR_ZALO_DEFAULT, 'Đã chuyển về avatar mặc định Zalo');
+      });
+      document.getElementById('modalResetAvatarBtn').addEventListener('click', () => {
+        updateOpponentAvatar(AVATAR_ZALO_DEFAULT, 'Đã chuyển về avatar mặc định Zalo');
+      });
+
+      function cycleAvatarPosition() {
+        const order = ['center', 'top', 'bottom'];
+        state.avatarPosition = order[(order.indexOf(state.avatarPosition || 'center') + 1) % order.length];
+        saveState();
+        renderHeaderAndChrome();
+        renderMessages();
+        syncPanelInputs();
+        showToast(getAvatarPosLabel(state.avatarPosition));
+      }
+      document.getElementById('cycleAvatarPosBtn').addEventListener('click', cycleAvatarPosition);
+      document.getElementById('modalCyclePosBtn').addEventListener('click', cycleAvatarPosition);
+
+      document.getElementById('avatarDisplayMode').addEventListener('change', (e) => {
+        state.avatarDisplayMode = e.target.value;
+        saveState();
+        renderMessages();
+      });
+      document.getElementById('toggleHeaderAvatar').addEventListener('change', (e) => {
+        state.showHeaderAvatar = e.target.checked;
+        saveState();
+        renderHeaderAndChrome();
+      });
+
+      ['headerAvatar', 'liveAvatarPreview', 'profileAvatarPreview', 'modalAvatarPreview'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('error', () => {
+            if (el.src !== AVATAR_ZALO_DEFAULT) el.src = AVATAR_ZALO_DEFAULT;
+          });
+        }
+      });
+
+      // ==========================================
+      // GỬI TIN NHẮN TRỰC TIẾP & BÀN PHÍM ẢO iOS
+      // ==========================================
+      function updateSendBtnVisibility() {
+        const hasText = chatInput.value.trim().length > 0;
+        inputRightIcons.classList.toggle('hidden', hasText);
+        sendBtn.classList.toggle('hidden', !hasText);
+        if (hasText && isVoiceDockOpen) setVoiceDockOpen(false);
+      }
+
+      function sendChatMessage() {
+        const text = chatInput.value.trim();
+        if (!text) return;
+        state.items.push({
+          id: Date.now(),
+          type: 'text',
+          sender: state.activeInputSender,
+          text,
+          time: getCurrentHHMM(),
+          reaction: '',
+        });
+        if (state.activeInputSender === 'me') {
+          state.deliveryStatus = 'Đã nhận';
+        }
+        chatInput.value = '';
+        updateSendBtnVisibility();
+        saveState();
+        renderMessages();
+        chatScrollArea.scrollTo({ top: chatScrollArea.scrollHeight, behavior: 'smooth' });
+      }
+
+      chatInput.addEventListener('input', updateSendBtnVisibility);
+      chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          sendChatMessage();
+        }
+      });
+      sendBtn.addEventListener('click', sendChatMessage);
+
+      chatInput.addEventListener('focus', () => {
+        if (isVoiceDockOpen) setVoiceDockOpen(false);
+        if (state.virtualKeyboard) {
+          iosVirtualKeyboard.classList.add('open');
+          setTimeout(() => { chatScrollArea.scrollTop = chatScrollArea.scrollHeight; }, 260);
+        }
+      });
+
+      chatScrollArea.addEventListener('click', () => {
+        if (iosVirtualKeyboard.classList.contains('open')) {
+          iosVirtualKeyboard.classList.remove('open');
+        }
+        if (isVoiceDockOpen) {
+          setVoiceDockOpen(false);
+        }
+      });
+
+      let kbdUpper = false;
+      iosVirtualKeyboard.querySelectorAll('.ios-key[data-key]').forEach((keyEl) => {
+        keyEl.addEventListener('click', () => {
+          const ch = kbdUpper ? keyEl.dataset.key.toUpperCase() : keyEl.dataset.key;
+          chatInput.value += ch;
+          if (kbdUpper) {
+            kbdUpper = false;
+            updateKbdCase();
+          }
+          updateSendBtnVisibility();
+        });
+      });
+
+      function updateKbdCase() {
+        iosVirtualKeyboard.querySelectorAll('.ios-key[data-key]').forEach((k) => {
+          k.textContent = kbdUpper ? k.dataset.key.toUpperCase() : k.dataset.key;
+        });
+      }
+
+      document.getElementById('kbdShift').addEventListener('click', () => {
+        kbdUpper = !kbdUpper;
+        updateKbdCase();
+      });
+      document.getElementById('kbdBackspace').addEventListener('click', () => {
+        chatInput.value = chatInput.value.slice(0, -1);
+        updateSendBtnVisibility();
+      });
+      document.getElementById('kbdSpace').addEventListener('click', () => {
+        chatInput.value += ' ';
+        updateSendBtnVisibility();
+      });
+      document.getElementById('kbdSend').addEventListener('click', sendChatMessage);
+      document.getElementById('kbdHide').addEventListener('click', () => {
+        iosVirtualKeyboard.classList.remove('open');
+      });
+      iosVirtualKeyboard.querySelectorAll('.kbd-suggest').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          chatInput.value += (chatInput.value ? ' ' : '') + btn.textContent;
+          updateSendBtnVisibility();
+        });
+      });
+
+      // ==========================================
+      // KÉO THẢ CUỘN MƯỢT BẰNG CHUỘT (PC)
+      // ==========================================
+      let isDragging = false;
+      let dragMoved = false;
+      let startY = 0;
+      let startScrollTop = 0;
+
+      chatScrollArea.addEventListener('mousedown', (e) => {
+        if (autoScroll.active) stopAutoScroll();
+        isDragging = true;
+        dragMoved = false;
+        chatScrollArea.classList.add('grabbing');
+        startY = e.pageY;
+        startScrollTop = chatScrollArea.scrollTop;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dy = e.pageY - startY;
+        if (Math.abs(dy) > 4) dragMoved = true;
+        chatScrollArea.scrollTop = startScrollTop - dy * 1.15;
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+        chatScrollArea.classList.remove('grabbing');
+        setTimeout(() => { dragMoved = false; }, 50);
+      });
+
+      // ==========================================
+      // TOÀN MÀN HÌNH (FULLSCREEN API + ẨN SIDEBAR)
+      // ==========================================
+      let isAppFullscreen = false;
+
+      function applyFullscreenLayout(active) {
+        isAppFullscreen = active;
+        document.body.classList.remove('fs-clean', 'fs-stretch');
+        if (active) {
+          document.body.classList.add(state.fsMode === 'clean' ? 'fs-clean' : 'fs-stretch');
+          controlPanel.classList.add('sm:fixed', 'sm:translate-x-full');
+          controlPanel.classList.remove('sm:static', 'sm:translate-x-0');
+          closeDrawer();
+          document.getElementById('fullscreenBtnLabel').textContent = 'Thoát Toàn màn hình';
+        } else {
+          controlPanel.classList.remove('sm:fixed', 'sm:translate-x-full');
+          controlPanel.classList.add('sm:static', 'sm:translate-x-0');
+          document.getElementById('fullscreenBtnLabel').textContent = 'Vào Toàn màn hình (Ẩn thanh web)';
+        }
+      }
+
+      async function toggleFullscreen() {
+        if (isStandalone) {
+          closeDrawer();
+          showToast('Đang ở chế độ Full màn hình 100% rồi!');
+          return;
+        }
+        if (isIOS) {
+          closeDrawer();
+          document.getElementById('iosFsModal').classList.remove('hidden');
+          return;
+        }
+        if (!isAppFullscreen) {
+          applyFullscreenLayout(true);
+          try {
+            if (document.documentElement.requestFullscreen) {
+              await document.documentElement.requestFullscreen();
+            }
+          } catch (e) {}
+          showToast('Đã vào Toàn màn hình • Bấm icon ≡ để mở cài đặt');
+        } else {
+          applyFullscreenLayout(false);
+          try {
+            if (document.fullscreenElement && document.exitFullscreen) {
+              await document.exitFullscreen();
+            }
+          } catch (e) {}
+        }
+      }
+
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && isAppFullscreen) {
+          applyFullscreenLayout(false);
+        }
+      });
+
+      document.getElementById('toggleFullscreenBtn').addEventListener('click', toggleFullscreen);
+
+      if (isStandalone) {
+        document.getElementById('fullscreenBtnLabel').textContent = 'Đang Full màn hình 100% (App)';
+      } else if (isIOS) {
+        document.getElementById('fullscreenBtnLabel').textContent = 'Full màn hình 100% trên iPhone';
+      }
+
+      const iosFsModal = document.getElementById('iosFsModal');
+      document.getElementById('closeIosFsModalBtn').addEventListener('click', () => iosFsModal.classList.add('hidden'));
+      document.getElementById('okIosFsModalBtn').addEventListener('click', () => iosFsModal.classList.add('hidden'));
+      document.getElementById('copyPageUrlBtn').addEventListener('click', () => {
+        try {
+          const tempInput = document.createElement('input');
+          tempInput.value = window.location.href;
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempInput);
+          showToast('Đã chép link! Hãy dán vào Safari');
+        } catch (e) {
+          showToast('Hãy copy link trên thanh địa chỉ và mở bằng Safari');
+        }
+      });
+
+      document.querySelectorAll('.fs-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.fsMode = btn.dataset.fsmode;
+          document.querySelectorAll('.fs-mode-btn').forEach((b) => {
+            b.className = 'fs-mode-btn py-1.5 rounded-lg text-[11.5px] font-medium border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 transition';
+          });
+          btn.className = 'fs-mode-btn py-1.5 rounded-lg text-[11.5px] font-medium border border-blue-500 bg-blue-500/20 text-blue-200 transition';
+          if (isAppFullscreen) applyFullscreenLayout(true);
+          saveState();
+        });
+      });
+
+      // ==========================================
+      // MỞ / ĐÓNG DRAWER BẢNG ĐIỀU KHIỂN
+      // ==========================================
+      function openDrawer() {
+        controlPanel.classList.remove('translate-x-full', 'sm:translate-x-full');
+        drawerBackdrop.classList.remove('hidden');
+      }
+
+      function closeDrawer() {
+        controlPanel.classList.add('translate-x-full');
+        if (isAppFullscreen) controlPanel.classList.add('sm:translate-x-full');
+        drawerBackdrop.classList.add('hidden');
+      }
+
+      document.getElementById('navMenuBtn').addEventListener('click', openDrawer);
+      document.getElementById('navBackBtn').addEventListener('click', openDrawer);
+      document.getElementById('closePanelBtn').addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+
+      document.getElementById('navVideoBtn').addEventListener('click', () => {
+        state.isTyping = !state.isTyping;
+        saveState();
+        renderHeaderAndChrome();
+      });
+
+      document.getElementById('navPhoneBtn').addEventListener('click', () => {
+        state.items.push({ id: Date.now(), type: 'missed_call', sender: 'them', time: getCurrentHHMM() });
+        saveState();
+        renderMessages();
+        chatScrollArea.scrollTo({ top: chatScrollArea.scrollHeight, behavior: 'smooth' });
+        showToast('Đã thêm thẻ Bạn bị nhỡ');
+      });
+
+      document.getElementById('navProfileTrigger').addEventListener('click', () => {
+        openDrawer();
+        switchTab('profile');
+      });
+
+      document.getElementById('quickSwitchSenderBtn').addEventListener('click', () => {
+        state.activeInputSender = state.activeInputSender === 'me' ? 'them' : 'me';
+        saveState();
+        syncPanelInputs();
+        showToast(state.activeInputSender === 'me' ? 'Đang gửi tư cách: Mình' : 'Đang gửi tư cách: Đối phương');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        if (e.key.toLowerCase() === 't') {
+          state.isTyping = !state.isTyping;
+          saveState();
+          renderHeaderAndChrome();
+        }
+      });
+
+      // ==========================================
+      // CHUYỂN TAB TRONG BẢNG ĐIỀU KHIỂN
+      // ==========================================
+      function switchTab(tabName) {
+        document.querySelectorAll('.panel-tab').forEach((b) => {
+          const active = b.dataset.tab === tabName;
+          b.className = active
+            ? 'panel-tab flex-1 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-[#0084FF] text-[#38BDF8] bg-slate-800/60 transition'
+            : 'panel-tab flex-1 py-2 text-xs font-semibold rounded-t-xl border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition';
+        });
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.add('hidden'));
+        document.getElementById('tab-' + tabName).classList.remove('hidden');
+      }
+
+      document.querySelectorAll('.panel-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // ==========================================
+      // SỰ KIỆN TAB 1 (LIVE CONTROL)
+      // ==========================================
+      document.getElementById('toggleTypingSwitch').addEventListener('change', (e) => {
+        state.isTyping = e.target.checked;
+        saveState();
+        renderHeaderAndChrome();
+      });
+
+      document.querySelectorAll('.active-sender-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeInputSender = btn.dataset.activesender;
+          saveState();
+          syncPanelInputs();
+        });
+      });
+
+      document.getElementById('toggleVirtualKbd').addEventListener('change', (e) => {
+        state.virtualKeyboard = e.target.checked;
+        if (!state.virtualKeyboard) iosVirtualKeyboard.classList.remove('open');
+        saveState();
+      });
+
+      function applyContactStatus(text, forceShow) {
+        state.contactStatus = text;
+        if (typeof forceShow === 'boolean') {
+          state.showStatus = forceShow;
+        } else {
+          state.showStatus = text.trim().length > 0;
+        }
+        saveState();
+        renderHeaderAndChrome();
+        syncPanelInputs();
+      }
+
+      document.getElementById('toggleShowStatus').addEventListener('change', (e) => {
+        state.showStatus = e.target.checked;
+        if (state.showStatus && !(state.contactStatus || '').trim()) {
+          state.contactStatus = 'Truy cập 20 phút trước';
+        }
+        saveState();
+        renderHeaderAndChrome();
+        syncPanelInputs();
+      });
+
+      document.getElementById('liveStatusInput').addEventListener('input', (e) => {
+        state.contactStatus = e.target.value;
+        state.showStatus = e.target.value.trim().length > 0;
+        document.getElementById('profileStatusInput').value = e.target.value;
+        document.getElementById('toggleShowStatus').checked = state.showStatus;
+        saveState();
+        renderHeaderAndChrome();
+      });
+
+      document.querySelectorAll('.quick-status-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.status || '';
+          applyContactStatus(val, val.length > 0);
+          showToast(val ? `Trạng thái: ${val}` : 'Đã ẩn trạng thái truy cập (Offline lâu)');
+        });
+      });
+
+      document.getElementById('clearStatusBtn').addEventListener('click', () => {
+        applyContactStatus('', false);
+        showToast('Đã ẩn trạng thái truy cập (Offline lâu)');
+      });
+
+      // Tự động cuộn mượt
+      let autoScroll = { active: false, dir: 1, speed: 40, lastTs: 0, acc: 0, raf: null };
+      function autoScrollLoop(ts) {
+        if (!autoScroll.active) return;
+        if (!autoScroll.lastTs) autoScroll.lastTs = ts;
+        const dt = (ts - autoScroll.lastTs) / 1000;
+        autoScroll.lastTs = ts;
+        autoScroll.acc += autoScroll.speed * dt * autoScroll.dir;
+        const step = Math.trunc(autoScroll.acc);
+        if (step !== 0) {
+          chatScrollArea.scrollTop += step;
+          autoScroll.acc -= step;
+        }
+        const atBottom = chatScrollArea.scrollTop + chatScrollArea.clientHeight >= chatScrollArea.scrollHeight - 1;
+        const atTop = chatScrollArea.scrollTop <= 0;
+        if ((autoScroll.dir === 1 && atBottom) || (autoScroll.dir === -1 && atTop)) {
+          stopAutoScroll();
+          return;
+        }
+        autoScroll.raf = requestAnimationFrame(autoScrollLoop);
+      }
+
+      function stopAutoScroll() {
+        autoScroll.active = false;
+        if (autoScroll.raf) cancelAnimationFrame(autoScroll.raf);
+        document.getElementById('autoScrollBtn').textContent = '▶ Bắt đầu tự cuộn';
+      }
+
+      document.getElementById('autoScrollBtn').addEventListener('click', () => {
+        if (autoScroll.active) {
+          stopAutoScroll();
+        } else {
+          autoScroll.active = true;
+          autoScroll.lastTs = 0;
+          autoScroll.acc = 0;
+          document.getElementById('autoScrollBtn').textContent = '⏸ Tạm dừng cuộn';
+          autoScroll.raf = requestAnimationFrame(autoScrollLoop);
+        }
+      });
+
+      document.getElementById('scrollDirBtn').addEventListener('click', () => {
+        autoScroll.dir *= -1;
+        document.getElementById('scrollDirBtn').textContent = autoScroll.dir === 1 ? '↓ Xuống' : '↑ Lên';
+      });
+
+      document.getElementById('scrollSpeedSlider').addEventListener('input', (e) => {
+        autoScroll.speed = Number(e.target.value);
+        document.getElementById('scrollSpeedLabel').textContent = autoScroll.speed + ' px/s';
+      });
+
+      // ==========================================
+      // SỰ KIỆN TAB 2 (THÊM TIN, GHI ÂM & MỐC XƯA)
+      // ==========================================
+      let formVoiceSender = 'me';
+      document.querySelectorAll('.voice-form-sender-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          formVoiceSender = btn.dataset.voicesender;
+          document.querySelectorAll('.voice-form-sender-btn').forEach((b) => {
+            b.className = 'voice-form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition';
+          });
+          btn.className = 'voice-form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/20 text-blue-200 transition';
+        });
+      });
+
+      document.getElementById('addVoiceMsgBtn').addEventListener('click', () => {
+        const dur = Math.max(1, Math.min(3599, parseInt(document.getElementById('formVoiceDuration').value, 10) || 6));
+        const time = document.getElementById('formVoiceTime').value.trim() || getCurrentHHMM();
+        const transcript = document.getElementById('formVoiceTranscript').value.trim();
+        const id = Date.now();
+        state.items.push({
+          id,
+          type: 'voice',
+          sender: formVoiceSender,
+          duration: dur,
+          time,
+          peaks: generateVoicePeaks(28, id),
+          transcript,
+          showTranscript: false,
+          reaction: '',
+        });
+        document.getElementById('formVoiceTranscript').value = '';
+        saveState();
+        renderMessages();
+        chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+        showToast(`Đã thêm tin ghi âm (${formatVoiceTime(dur)})`);
+      });
+
+      let formSender = 'them';
+      document.querySelectorAll('.form-sender-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          formSender = btn.dataset.formsender;
+          document.querySelectorAll('.form-sender-btn').forEach((b) => {
+            b.className = 'form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition';
+          });
+          btn.className = 'form-sender-btn py-1.5 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/20 text-blue-200 transition';
+        });
+      });
+
+      document.getElementById('presetNowDate').addEventListener('click', () => {
+        document.getElementById('newDateText').value = `${getCurrentHHMM()} Hôm nay`;
+      });
+
+      document.querySelectorAll('.quick-date-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('newDateText').value = btn.textContent;
+        });
+      });
+
+      document.getElementById('addDateBtn').addEventListener('click', () => {
+        const val = document.getElementById('newDateText').value.trim();
+        if (!val) return showToast('Vui lòng nhập mốc thời gian');
+        state.items.push({ id: Date.now(), type: 'date', text: val });
+        document.getElementById('newDateText').value = '';
+        saveState();
+        renderMessages();
+        chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+        showToast('Đã thêm mốc ' + val);
+      });
+
+      document.getElementById('addTextMsgBtn').addEventListener('click', () => {
+        const text = document.getElementById('formMsgText').value.trim();
+        if (!text) return showToast('Vui lòng nhập nội dung tin nhắn');
+        const time = document.getElementById('formMsgTime').value.trim() || getCurrentHHMM();
+        const reaction = document.getElementById('formMsgReact').value;
+        state.items.push({ id: Date.now(), type: 'text', sender: formSender, text, time, reaction });
+        document.getElementById('formMsgText').value = '';
+        saveState();
+        renderMessages();
+        chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+        showToast('Đã thêm tin nhắn');
+      });
+
+      document.getElementById('addMissedCallBtn').addEventListener('click', () => {
+        const time = document.getElementById('missedCallTime').value.trim();
+        state.items.push({ id: Date.now(), type: 'missed_call', sender: 'them', time });
+        saveState();
+        renderMessages();
+        chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+        showToast('Đã thêm thẻ cuộc gọi nhỡ');
+      });
+
+      // ==========================================
+      // SỰ KIỆN TAB 3 (HỒ SƠ & MẪU)
+      // ==========================================
+      document.getElementById('profileNameInput').addEventListener('input', (e) => {
+        state.contactName = e.target.value;
+        saveState();
+        renderHeaderAndChrome();
+      });
+
+      document.getElementById('profileStatusInput').addEventListener('input', (e) => {
+        state.contactStatus = e.target.value;
+        state.showStatus = e.target.value.trim().length > 0;
+        document.getElementById('liveStatusInput').value = e.target.value;
+        document.getElementById('toggleShowStatus').checked = state.showStatus;
+        saveState();
+        renderHeaderAndChrome();
+      });
+
+      document.getElementById('loadTemplateOldBtn').addEventListener('click', () => {
+        stopVoicePlayback(true);
+        state = { ...state, ...getOldMemoriesTemplate() };
+        saveState();
+        renderAll();
+        chatScrollArea.scrollTop = 0;
+        showToast('Đã nạp Mẫu Ký ức 2018 – Hôm nay');
+      });
+
+      document.getElementById('loadTemplateMomBtn').addEventListener('click', () => {
+        stopVoicePlayback(true);
+        state = { ...state, ...getMomTemplate() };
+        saveState();
+        renderAll();
+        chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+        showToast('Đã nạp Mẫu Tin nhắn Gia đình / Mẹ');
+      });
+
+      // ==========================================
+      // MODAL SỬA / XÓA / THU HỒI TIN NHẮN & MỐC NGÀY
+      // ==========================================
+      let editingMsgId = null;
+      const msgActionModal = document.getElementById('msgActionModal');
+
+      function openMsgEditModal(id) {
+        const item = state.items.find((x) => x.id === id);
+        if (!item) return;
+        editingMsgId = id;
+        const isCall = item.type === 'missed_call';
+        const isVoice = item.type === 'voice';
+
+        const textEl = document.getElementById('editMsgText');
+        const labelEl = document.getElementById('editMsgTextLabel');
+        const voiceDurWrap = document.getElementById('editVoiceDurationWrap');
+
+        textEl.disabled = isCall;
+        voiceDurWrap.classList.toggle('hidden', !isVoice);
+
+        if (isCall) {
+          labelEl.textContent = 'Loại thẻ';
+          textEl.value = '[Thẻ Cuộc gọi nhỡ]';
+        } else if (isVoice) {
+          labelEl.textContent = 'Nội dung chuyển giọng nói thành chữ (khi bấm nút A✦)';
+          textEl.value = item.transcript || '';
+          document.getElementById('editVoiceDuration').value = item.duration || 6;
+        } else {
+          labelEl.textContent = 'Nội dung';
+          textEl.value = item.text || '';
+        }
+
+        document.getElementById('editMsgTime').value = item.time || '';
+        document.getElementById('editMsgSender').value = item.sender || 'me';
+        document.getElementById('editMsgReact').value = item.reaction || '';
+        msgActionModal.classList.remove('hidden');
+      }
+
+      document.getElementById('closeMsgModalBtn').addEventListener('click', () => msgActionModal.classList.add('hidden'));
+
+      document.getElementById('saveMsgEditBtn').addEventListener('click', () => {
+        const item = state.items.find((x) => x.id === editingMsgId);
+        if (!item) return;
+        if (item.type === 'voice') {
+          item.transcript = document.getElementById('editMsgText').value.trim();
+          item.duration = Math.max(1, Math.min(3599, parseInt(document.getElementById('editVoiceDuration').value, 10) || 6));
+          item.recalled = false;
+        } else if (item.type !== 'missed_call') {
+          item.text = document.getElementById('editMsgText').value;
+          item.recalled = false;
+        }
+        item.time = document.getElementById('editMsgTime').value.trim();
+        item.sender = document.getElementById('editMsgSender').value;
+        item.reaction = document.getElementById('editMsgReact').value;
+        saveState();
+        renderMessages();
+        msgActionModal.classList.add('hidden');
+        showToast('Đã cập nhật tin nhắn');
+      });
+
+      document.getElementById('insertDateAboveBtn').addEventListener('click', () => {
+        const idx = state.items.findIndex((x) => x.id === editingMsgId);
+        if (idx === -1) return;
+        state.items.splice(idx, 0, { id: Date.now(), type: 'date', text: `${getCurrentHHMM()} Hôm nay` });
+        saveState();
+        renderMessages();
+        msgActionModal.classList.add('hidden');
+        showToast('Đã chèn mốc ngày phía trên');
+      });
+
+      document.getElementById('recallMsgBtn').addEventListener('click', () => {
+        const item = state.items.find((x) => x.id === editingMsgId);
+        if (item) {
+          if (voicePlayer.activeId === item.id) stopVoicePlayback(true);
+          item.recalled = true;
+          saveState();
+          renderMessages();
+        }
+        msgActionModal.classList.add('hidden');
+        showToast('Đã thu hồi tin nhắn');
+      });
+
+      document.getElementById('deleteMsgBtn').addEventListener('click', () => {
+        if (voicePlayer.activeId === editingMsgId) stopVoicePlayback(true);
+        state.items = state.items.filter((x) => x.id !== editingMsgId);
+        saveState();
+        renderMessages();
+        msgActionModal.classList.add('hidden');
+        showToast('Đã xóa tin nhắn');
+      });
+
+      // Modal Sửa Mốc Ngày
+      let editingDateId = null;
+      const dateEditModal = document.getElementById('dateEditModal');
+
+      function openDateEditModal(id) {
+        const item = state.items.find((x) => x.id === id);
+        if (!item) return;
+        editingDateId = id;
+        document.getElementById('editDateInput').value = item.text;
+        dateEditModal.classList.remove('hidden');
+      }
+
+      document.getElementById('closeDateModalBtn').addEventListener('click', () => dateEditModal.classList.add('hidden'));
+      document.getElementById('dateModalNowBtn').addEventListener('click', () => {
+        document.getElementById('editDateInput').value = `${getCurrentHHMM()} Hôm nay`;
+      });
+      document.getElementById('dateModalYesterdayBtn').addEventListener('click', () => {
+        document.getElementById('editDateInput').value = '20:29 Hôm qua';
+      });
+      document.getElementById('saveDateEditBtn').addEventListener('click', () => {
+        const item = state.items.find((x) => x.id === editingDateId);
+        const val = document.getElementById('editDateInput').value.trim();
+        if (item && val) {
+          item.text = val;
+          saveState();
+          renderMessages();
+        }
+        dateEditModal.classList.add('hidden');
+      });
+      document.getElementById('deleteDateBtn').addEventListener('click', () => {
+        state.items = state.items.filter((x) => x.id !== editingDateId);
+        saveState();
+        renderMessages();
+        dateEditModal.classList.add('hidden');
+      });
+
+      // Modal Xóa toàn bộ
+      const clearConfirmModal = document.getElementById('clearConfirmModal');
+      document.getElementById('openClearModalBtn').addEventListener('click', () => clearConfirmModal.classList.remove('hidden'));
+      document.getElementById('cancelClearBtn').addEventListener('click', () => clearConfirmModal.classList.add('hidden'));
+      document.getElementById('confirmClearBtn').addEventListener('click', () => {
+        stopVoicePlayback(true);
+        state.items = [];
+        saveState();
+        renderMessages();
+        clearConfirmModal.classList.add('hidden');
+        showToast('Đã xóa toàn bộ tin nhắn');
+      });
+
+      // ==========================================
+      // ĐỒNG BỘ INPUT BẢNG ĐIỀU KHIỂN
+      // ==========================================
+      function syncPanelInputs() {
+        const statusVal = state.contactStatus || '';
+        const isStatusVisible = state.showStatus !== false && statusVal.trim().length > 0;
+        const avatarSrc = state.avatarUrl || AVATAR_ZALO_DEFAULT;
+        const posClass = getObjectPositionClass();
+        const posLabel = getAvatarPosLabel(state.avatarPosition);
+
+        document.getElementById('profileNameInput').value = state.contactName || '';
+        document.getElementById('profileStatusInput').value = statusVal;
+        document.getElementById('liveStatusInput').value = statusVal;
+        document.getElementById('toggleShowStatus').checked = isStatusVisible;
+        document.getElementById('toggleVirtualKbd').checked = !!state.virtualKeyboard;
+        document.getElementById('avatarDisplayMode').value = state.avatarDisplayMode || 'first';
+        document.getElementById('toggleHeaderAvatar').checked = !!state.showHeaderAvatar;
+        document.getElementById('cycleAvatarPosBtn').textContent = posLabel;
+        document.getElementById('modalCyclePosBtn').textContent = posLabel;
+
+        ['liveAvatarPreview', 'profileAvatarPreview', 'modalAvatarPreview'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.src = avatarSrc;
+          el.classList.remove('object-center', 'object-top', 'object-bottom');
+          el.classList.add(posClass);
+        });
+
+        renderAvatarPresets();
+
+        document.querySelectorAll('.active-sender-btn').forEach((b) => {
+          const isSelected = b.dataset.activesender === state.activeInputSender;
+          b.className = isSelected
+            ? 'active-sender-btn py-2 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/20 text-blue-200 transition'
+            : 'active-sender-btn py-2 rounded-xl text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 transition';
+        });
+      }
+
+      // KHỞI TẠO
+      renderAll();
+      chatScrollArea.scrollTop = chatScrollArea.scrollHeight;
+    })();
+  </script>
+</body>
+</html>
